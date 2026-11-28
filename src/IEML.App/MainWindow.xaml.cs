@@ -85,11 +85,11 @@ public partial class MainWindow : Window
     // ---------- 新版／舊版介面切換 ----------
     // 兩種版面共用同一批控制項：切換時把各個「群組」搬到另一套版面的空位裡，所以功能和綁定都不用重複。
     bool _classic;
-    static string LayoutPrefPath => Path.Combine(AppPaths.Root, "layout.txt");
+    static string LayoutPrefPath => System.IO.Path.Combine(AppPaths.Root, "layout.txt");
 
     static bool LoadLayoutPref()
     {
-        try { return File.Exists(LayoutPrefPath) && File.ReadAllText(LayoutPrefPath).Trim() == "classic"; } catch { return false; }
+        try { return System.IO.File.Exists(LayoutPrefPath) && System.IO.File.ReadAllText(LayoutPrefPath).Trim() == "classic"; } catch { return false; }
     }
 
     static void Detach(FrameworkElement e)
@@ -148,7 +148,7 @@ public partial class MainWindow : Window
         Grid.SetColumnSpan(ToastHost, classic ? 3 : 2);
 
         UpdateLayoutBtn();
-        if (save) { try { File.WriteAllText(LayoutPrefPath, classic ? "classic" : "xmcl"); } catch { } }
+        if (save) { try { System.IO.File.WriteAllText(LayoutPrefPath, classic ? "classic" : "xmcl"); } catch { } }
     }
 
     /// 按鈕上寫的是「按下去會變成哪一版」。
