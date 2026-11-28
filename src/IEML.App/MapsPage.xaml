@@ -1,4 +1,4 @@
-<UserControl x:Class="IEML.App.MapsPage"
+<UserControl xmlns:l="clr-namespace:IEML.App" x:Class="IEML.App.MapsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{DynamicResource TextBrush}">
@@ -14,29 +14,29 @@
 
     <TabControl>
       <!-- ===== 我的地圖 ===== -->
-      <TabItem Header="我的地圖">
+      <TabItem Header="{l:T MapsPage.001}">
         <DockPanel Margin="0,10,0,0">
           <WrapPanel DockPanel.Dock="Top">
-            <Button Content="匯入 zip…" Click="ImportZip_Click" Padding="12,4" Margin="0,0,6,6"/>
-            <Button Content="匯入資料夾…" Click="ImportFolder_Click" Padding="12,4" Margin="0,0,6,6"/>
-            <Button Content="開啟 saves 資料夾" Click="OpenFolder_Click" Padding="12,4" Margin="0,0,6,6"/>
-            <Button Content="重新整理" Click="Refresh_Click" Padding="12,4" Margin="0,0,6,6"/>
+            <Button Content="{l:T MapsPage.002}" Click="ImportZip_Click" Padding="12,4" Margin="0,0,6,6"/>
+            <Button Content="{l:T MapsPage.003}" Click="ImportFolder_Click" Padding="12,4" Margin="0,0,6,6"/>
+            <Button Content="{l:T MapsPage.004}" Click="OpenFolder_Click" Padding="12,4" Margin="0,0,6,6"/>
+            <Button Content="{l:T Common.051}" Click="Refresh_Click" Padding="12,4" Margin="0,0,6,6"/>
           </WrapPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,2,0,0">
-            <Button DockPanel.Dock="Right" Content="下載並匯入" Click="Url_Click" Padding="12,4" Margin="8,0,0,0"/>
-            <TextBox x:Name="UrlBox" ToolTip="必須是 .zip 檔案的直接連結（不是網頁）"/>
+            <Button DockPanel.Dock="Right" Content="{l:T MapsPage.005}" Click="Url_Click" Padding="12,4" Margin="8,0,0,0"/>
+            <TextBox x:Name="UrlBox" ToolTip="{l:T MapsPage.006}"/>
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,2,0,6" Text="↑ 貼上地圖 zip 的直接下載連結。Planet Minecraft 等網站請先用瀏覽器下載，再按「匯入 zip」。"/>
+          <TextBlock DockPanel.Dock="Top" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,2,0,6" Text="{l:T MapsPage.007}"/>
           <ListBox ItemsSource="{Binding Worlds}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <DockPanel Margin="0,4">
-                  <Button DockPanel.Dock="Right" Content="刪除" Click="Delete_Click" Padding="10,3" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                  <Button DockPanel.Dock="Right" Content="備份" Click="Backup_Click" Padding="10,3" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  <Button DockPanel.Dock="Right" Content="{l:T Common.007}" Click="Delete_Click" Padding="10,3" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  <Button DockPanel.Dock="Right" Content="{l:T MapsPage.008}" Click="Backup_Click" Padding="10,3" Margin="6,0,0,0" VerticalAlignment="Center"/>
                   <StackPanel>
                     <TextBlock Text="{Binding Name}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="12">
-                      <Run Text="{Binding SizeText, Mode=OneWay}"/><Run Text="　最後遊玩 "/><Run Text="{Binding DateText, Mode=OneWay}"/>
+                      <Run Text="{Binding SizeText, Mode=OneWay}"/><Run Text="{l:T MapsPage.009}"/><Run Text="{Binding DateText, Mode=OneWay}"/>
                     </TextBlock>
                   </StackPanel>
                 </DockPanel>
@@ -47,20 +47,20 @@
       </TabItem>
 
       <!-- ===== CurseForge 地圖 ===== -->
-      <TabItem Header="CurseForge 地圖">
+      <TabItem Header="{l:T MapsPage.010}">
         <DockPanel Margin="0,10,0,0">
           <TextBlock x:Name="CfNote" DockPanel.Dock="Top" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
           <DockPanel DockPanel.Dock="Top">
-            <Button DockPanel.Dock="Right" Content="搜尋" Click="Search_Click" Padding="14,4" Margin="8,0,0,0" IsDefault="True"/>
-            <TextBox DockPanel.Dock="Right" x:Name="McBox" Width="90" Margin="8,0,0,0" ToolTip="Minecraft 版本（空白＝全部）"/>
+            <Button DockPanel.Dock="Right" Content="{l:T Common.009}" Click="Search_Click" Padding="14,4" Margin="8,0,0,0" IsDefault="True"/>
+            <TextBox DockPanel.Dock="Right" x:Name="McBox" Width="90" Margin="8,0,0,0" ToolTip="{l:T MapsPage.011}"/>
             <TextBox x:Name="QueryBox"/>
           </DockPanel>
-          <Button DockPanel.Dock="Bottom" x:Name="MoreBtn" Content="載入更多" Click="More_Click" Padding="14,4" Margin="0,8,0,0" Visibility="Collapsed"/>
+          <Button DockPanel.Dock="Bottom" x:Name="MoreBtn" Content="{l:T Common.015}" Click="More_Click" Padding="14,4" Margin="0,8,0,0" Visibility="Collapsed"/>
           <ListBox ItemsSource="{Binding Hits}" Margin="0,8,0,0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <DockPanel Margin="0,4">
-                  <Button DockPanel.Dock="Right" Content="下載並匯入" Click="Install_Click" Padding="10,4" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                  <Button DockPanel.Dock="Right" Content="{l:T MapsPage.005}" Click="Install_Click" Padding="10,4" VerticalAlignment="Center" Margin="8,0,0,0"/>
                   <Image DockPanel.Dock="Left" Source="{Binding IconUrl}" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top"/>
                   <StackPanel>
                     <TextBlock Text="{Binding Title}" FontWeight="Bold"/>

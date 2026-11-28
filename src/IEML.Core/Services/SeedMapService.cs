@@ -18,11 +18,11 @@ public class SeedMapService : ISeedMapService
     /// (顯示名稱, Cubiomes 結構名稱)
     public static readonly (string Display, string Key)[] StructureTypes =
     {
-        ("村莊", "Village"), ("沙漠神殿", "Desert_Pyramid"), ("叢林神廟", "Jungle_Temple"), ("沼澤小屋", "Swamp_Hut"),
-        ("雪屋", "Igloo"), ("海底遺跡", "Ocean_Ruin"), ("沉船", "Shipwreck"), ("海底神殿", "Monument"),
-        ("林地府邸", "Mansion"), ("掠奪者前哨站", "Outpost"), ("埋藏的寶藏", "Treasure"), ("傳送門遺跡", "Ruined_Portal"),
-        ("古城", "Ancient_City"), ("考古遺跡", "Trail_Ruins"), ("試煉密室", "Trial_Chambers"),
-        ("地獄要塞", "Fortress"), ("堡壘遺骸", "Bastion"), ("終界城", "End_City"),
+        (Loc.T("SeedMapService.001"), "Village"), (Loc.T("SeedMapService.002"), "Desert_Pyramid"), (Loc.T("SeedMapService.003"), "Jungle_Temple"), (Loc.T("SeedMapService.004"), "Swamp_Hut"),
+        (Loc.T("SeedMapService.005"), "Igloo"), (Loc.T("SeedMapService.006"), "Ocean_Ruin"), (Loc.T("SeedMapService.007"), "Shipwreck"), (Loc.T("SeedMapService.008"), "Monument"),
+        (Loc.T("SeedMapService.009"), "Mansion"), (Loc.T("SeedMapService.010"), "Outpost"), (Loc.T("SeedMapService.011"), "Treasure"), (Loc.T("SeedMapService.012"), "Ruined_Portal"),
+        (Loc.T("SeedMapService.013"), "Ancient_City"), (Loc.T("SeedMapService.014"), "Trail_Ruins"), (Loc.T("SeedMapService.015"), "Trial_Chambers"),
+        (Loc.T("SeedMapService.016"), "Fortress"), (Loc.T("SeedMapService.017"), "Bastion"), (Loc.T("SeedMapService.018"), "End_City"),
     };
 
     public static bool IsAvailable()
@@ -34,7 +34,7 @@ public class SeedMapService : ISeedMapService
         catch { return true; } // DLL 在，只是這次呼叫失敗
     }
 
-    const string Missing = "找不到 ieml_cubiomes.dll。請依 native\\README.md 編譯後放到啟動器資料夾。";
+    static string Missing => Loc.T("SeedMapService.019");
 
     public IReadOnlyList<StructureHit> FindStructures(long seed, string mcVersion, string structureType, int centerX, int centerZ, int radius)
     {
@@ -45,10 +45,10 @@ public class SeedMapService : ISeedMapService
         catch (DllNotFoundException) { throw new InvalidOperationException(Missing); }
         if (n < 0) throw new InvalidOperationException(n switch
         {
-            -1 => $"Cubiomes 不認得 Minecraft 版本「{mcVersion}」",
-            -2 => $"不支援的結構類型：{structureType}",
-            -3 => $"此版本（{mcVersion}）沒有「{structureType}」",
-            _ => $"查詢失敗（錯誤碼 {n}）"
+            -1 => Loc.T("SeedMapService.020", mcVersion),
+            -2 => Loc.T("SeedMapService.021", structureType),
+            -3 => Loc.T("SeedMapService.022", mcVersion, structureType),
+            _ => Loc.T("SeedMapService.023", n)
         });
         var list = new List<StructureHit>(n);
         for (int i = 0; i < n; i++) list.Add(new StructureHit(structureType, buf[i * 2], buf[i * 2 + 1]));
@@ -61,7 +61,7 @@ public class SeedMapService : ISeedMapService
         int r;
         try { r = ieml_biome_at(NormalizeMc(mcVersion), seed, x, z, sb, sb.Capacity); }
         catch (DllNotFoundException) { throw new InvalidOperationException(Missing); }
-        if (r != 0) throw new InvalidOperationException($"查詢群系失敗（錯誤碼 {r}）");
+        if (r != 0) throw new InvalidOperationException(Loc.T("SeedMapService.024", r));
         return sb.ToString();
     }
 

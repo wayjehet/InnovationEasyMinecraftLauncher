@@ -15,7 +15,7 @@ public record GameVersionInfo(string Id, string Type, DateTime? Released)
     static readonly Regex AprilFoolsPattern = new(@"^\d{2}w1[34][a-z]{2,}|_or_", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public bool IsAprilFools => Type != "release" && (AprilFoolsIds.Contains(Id) || AprilFoolsPattern.IsMatch(Id));
-    public string TypeText => IsAprilFools ? "愚人節版本" : Type switch { "release" => "正式版", "snapshot" => "快照", "old_beta" => "舊版 Beta", "old_alpha" => "舊版 Alpha", _ => Type };
+    public string TypeText => IsAprilFools ? Loc.T("VersionService.001") : Type switch { "release" => Loc.T("Common.040"), "snapshot" => Loc.T("Common.041"), "old_beta" => Loc.T("VersionService.002"), "old_alpha" => Loc.T("VersionService.003"), _ => Type };
     /// release／snapshot／april（愚人節）／old（舊版 Beta 與 Alpha 歸在一起）。
     public string Group => IsAprilFools ? "april" : Type switch { "release" => "release", "snapshot" => "snapshot", _ => "old" };
     public string DateText => Released?.ToString("yyyy-MM-dd") ?? "";

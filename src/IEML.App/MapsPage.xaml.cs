@@ -25,11 +25,11 @@ public partial class MapsPage : UserControl
         _inst = inst;
         InitializeComponent();
         DataContext = this;
-        Info.Text = $"地圖會放進實例「{inst.Name}」（{inst.McVersion}）的 saves 資料夾，進遊戲 → 單人遊戲就能看到。建議先備份再玩。";
+        Info.Text = Loc.T("MapsPage.012", inst.Name, inst.McVersion);
         McBox.Text = inst.McVersion;
         CfNote.Text = CurseForgeSettings.HasKey
-            ? "搜尋 CurseForge 的地圖分類；部分作者不開放第三方啟動器下載，遇到時請到網站手動下載再匯入 zip。"
-            : "需要 CurseForge API 金鑰：到主畫面「下載 → CurseForge」填入後才能搜尋。也可以先用「我的地圖」分頁匯入 zip 或貼網址。";
+            ? Loc.T("MapsPage.013")
+            : Loc.T("MapsPage.014");
         Reload();
     }
 
@@ -37,12 +37,12 @@ public partial class MapsPage : UserControl
     {
         Worlds.Clear();
         foreach (var w in _maps.List(_inst.Id)) Worlds.Add(w);
-        StatusText.Text = Worlds.Count == 0 ? "這個實例還沒有地圖" : $"共 {Worlds.Count} 張地圖";
+        StatusText.Text = Worlds.Count == 0 ? Loc.T("MapsPage.015") : Loc.T("MapsPage.016", Worlds.Count);
     }
 
     async Task RunAsync(string title, Func<IProgress<(string Stage, double Percent)>, Task<string>> work)
     {
-        if (_busy) { StatusText.Text = "已有項目正在處理中"; return; }
+        if (_busy) { StatusText.Text = Loc.T("MapsPage.017"); return; }
         _busy = true;
         Bar.Value = 0;
         Bar.Visibility = Visibility.Visible;
@@ -57,48 +57,48 @@ public partial class MapsPage : UserControl
             Reload();
             StatusText.Text = msg;
         }
-        catch (Exception ex) { StatusText.Text = $"{title}失敗：{ex.Message}"; }
+        catch (Exception ex) { StatusText.Text = Loc.T("MapsPage.018", title, ex.Message); }
         finally { _busy = false; Bar.Visibility = Visibility.Collapsed; }
     }
 
     async void ImportZip_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "選擇地圖壓縮檔", Filter = "地圖 (*.zip)|*.zip|所有檔案 (*.*)|*.*" };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = Loc.T("MapsPage.019"), Filter = Loc.T("MapsPage.020") };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-        await RunAsync("匯入", async p => $"已匯入地圖：{await _maps.ImportZipAsync(_inst.Id, dlg.FileName, null, p)}");
+        await RunAsync(Loc.T("Common.081"), async p => Loc.T("MapsPage.021", await _maps.ImportZipAsync(_inst.Id, dlg.FileName, null, p)));
     }
 
     async void ImportFolder_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "選擇地圖資料夾（裡面要有 level.dat）" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("MapsPage.022") };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-        await RunAsync("匯入", async p => $"已匯入地圖：{await _maps.ImportFolderAsync(_inst.Id, dlg.FolderName, p)}");
+        await RunAsync(Loc.T("Common.081"), async p => Loc.T("MapsPage.021", await _maps.ImportFolderAsync(_inst.Id, dlg.FolderName, p)));
     }
 
     async void Url_Click(object s, RoutedEventArgs e)
     {
         var url = UrlBox.Text.Trim();
-        if (url.Length == 0) { StatusText.Text = "請先貼上網址"; return; }
-        await RunAsync("下載", async p => $"已匯入地圖：{await _maps.DownloadAndImportAsync(_inst.Id, url, p)}");
+        if (url.Length == 0) { StatusText.Text = Loc.T("MapsPage.023"); return; }
+        await RunAsync(Loc.T("Common.074"), async p => Loc.T("MapsPage.021", await _maps.DownloadAndImportAsync(_inst.Id, url, p)));
         UrlBox.Clear();
     }
 
     async void Backup_Click(object s, RoutedEventArgs e)
     {
         if (((FrameworkElement)s).DataContext is not WorldInfo w) return;
-        await RunAsync("備份", async p =>
+        await RunAsync(Loc.T("MapsPage.008"), async p =>
         {
-            p.Report(($"壓縮 {w.Name}", 50));
-            return $"已備份到：{await _maps.BackupAsync(_inst.Id, w)}";
+            p.Report((Loc.T("MapsPage.024", w.Name), 50));
+            return Loc.T("MapsPage.025", await _maps.BackupAsync(_inst.Id, w));
         });
     }
 
     async void Delete_Click(object s, RoutedEventArgs e)
     {
         if (((FrameworkElement)s).DataContext is not WorldInfo w) return;
-        if (!await Dialogs.ConfirmAsync("刪除地圖", $"確定要永久刪除地圖「{w.Name}」？\n這個動作不能復原，建議先按「備份」。", "永久刪除")) return;
-        try { _maps.Delete(w); Reload(); StatusText.Text = $"已刪除：{w.Name}"; }
-        catch (Exception ex) { StatusText.Text = "刪除失敗（遊戲正開著這張地圖嗎？）：" + ex.Message; }
+        if (!await Dialogs.ConfirmAsync(Loc.T("MapsPage.026"), Loc.T("MapsPage.027", w.Name), Loc.T("MapsPage.028"))) return;
+        try { _maps.Delete(w); Reload(); StatusText.Text = Loc.T("MapsPage.029", w.Name); }
+        catch (Exception ex) { StatusText.Text = Loc.T("MapsPage.030") + ex.Message; }
     }
 
     void OpenFolder_Click(object s, RoutedEventArgs e)
@@ -114,31 +114,31 @@ public partial class MapsPage : UserControl
 
     async Task LoadHitsAsync()
     {
-        if (!CurseForgeSettings.HasKey) { StatusText.Text = "請先設定 CurseForge API 金鑰（主畫面「下載 → CurseForge」）"; return; }
-        StatusText.Text = "搜尋中…";
+        if (!CurseForgeSettings.HasKey) { StatusText.Text = Loc.T("MapsPage.031"); return; }
+        StatusText.Text = Loc.T("Common.024");
         try
         {
             var hits = await _cf.SearchWorldsAsync(QueryBox.Text, McBox.Text, _offset);
             foreach (var h in hits) Hits.Add(h);
             _offset += hits.Count;
             MoreBtn.Visibility = hits.Count >= 20 ? Visibility.Visible : Visibility.Collapsed;
-            StatusText.Text = $"已顯示 {Hits.Count} 個結果";
+            StatusText.Text = Loc.T("MapsPage.032", Hits.Count);
         }
-        catch (Exception ex) { StatusText.Text = "搜尋失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.025") + ex.Message; }
     }
 
     async void Install_Click(object s, RoutedEventArgs e)
     {
         if (((FrameworkElement)s).DataContext is not MapHit hit) return;
-        await RunAsync("下載", async p =>
+        await RunAsync(Loc.T("Common.074"), async p =>
         {
-            p.Report(("取得下載資訊", 0));
+            p.Report((Loc.T("MapsPage.033"), 0));
             var d = await _cf.GetWorldDownloadAsync(hit.ProjectId);
             var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"ieml_map_{Guid.NewGuid():N}.zip");
-            p.Report(($"下載 {d.FileName}", 0));
+            p.Report((Loc.T("Common.082", d.FileName), 0));
             await _cf.DownloadFileAsync(d.Url, tmp, d.Hash);
             var name = await _maps.ImportDownloadedAsync(_inst.Id, tmp, hit.Title, p, default);
-            return $"已匯入地圖：{name}";
+            return Loc.T("MapsPage.021", name);
         });
     }
 }

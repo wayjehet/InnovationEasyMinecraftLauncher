@@ -22,9 +22,9 @@ public static class CurseForgeSettings
 
     /// 給介面顯示：目前用的是哪一種金鑰。
     public static string SourceText =>
-        HasUserKey ? "使用你自己的金鑰"
-        : HasBuiltInKey ? "使用內建金鑰（也可以填自己的覆蓋）"
-        : "尚未設定金鑰：到 console.curseforge.com 免費申請後填入，或改用 Modrinth";
+        HasUserKey ? Loc.T("CurseForgeService.001")
+        : HasBuiltInKey ? Loc.T("CurseForgeService.002")
+        : Loc.T("CurseForgeService.003");
 
     /// 實際用來呼叫 API 的金鑰（使用者的優先）。
     public static string? GetKey() => GetUserKey() ?? (HasBuiltInKey ? BuiltInSecrets.CurseForgeKey.Trim() : null);
@@ -68,8 +68,8 @@ public record CfInstallResult(Guid InstanceId, string PackName, int Installed, I
 public record CfFileResult(string Title, IReadOnlyList<string> Files);
 public record MapHit(string ProjectId, string Title, string Description, string? IconUrl, long Downloads)
 {
-    public string DownloadsText => Downloads >= 1_000_000 ? $"{Downloads / 1_000_000.0:0.#}M 下載"
-        : Downloads >= 1_000 ? $"{Downloads / 1_000.0:0.#}K 下載" : $"{Downloads} 下載";
+    public string DownloadsText => Downloads >= 1_000_000 ? Loc.T("Common.091", (Downloads / 1_000_000.0).ToString("0.#"))
+        : Downloads >= 1_000 ? Loc.T("Common.092", (Downloads / 1_000.0).ToString("0.#")) : Loc.T("Common.093", Downloads);
 }
 public record MapDownload(string Title, string FileName, string Url, (string Algo, string Value)? Hash = null);
 
@@ -96,13 +96,13 @@ public partial class CurseForgeService
 
     static async Task<JsonDocument> Api(HttpMethod method, string url, object? body, CancellationToken ct)
     {
-        var key = CurseForgeSettings.GetKey() ?? throw new InvalidOperationException("尚未設定 CurseForge API 金鑰");
+        var key = CurseForgeSettings.GetKey() ?? throw new InvalidOperationException(Loc.T("CurseForgeService.004"));
         using var req = new HttpRequestMessage(method, url);
         req.Headers.Add("x-api-key", key);
         if (body != null) req.Content = JsonContent.Create(body);
         using var res = await Http.SendAsync(req, ct);
         if (res.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
-            throw new InvalidOperationException("CurseForge 拒絕了請求（金鑰錯誤或沒有權限）");
+            throw new InvalidOperationException(Loc.T("CurseForgeService.005"));
         res.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
     }
@@ -166,18 +166,18 @@ public partial class CurseForgeService
     public async Task<CfFileResult> InstallFileAsync(Guid instanceId, string projectId, ContentKind kind,
         IProgress<(string Stage, double Percent)>? progress = null, CancellationToken ct = default)
     {
-        if (kind == ContentKind.Modpack) throw new InvalidOperationException("整合包請用 InstallModpackAsync");
-        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException("找不到實例");
+        if (kind == ContentKind.Modpack) throw new InvalidOperationException(Loc.T("CurseForgeService.006"));
+        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException(Loc.T("Common.096"));
         var dir = Path.GetFullPath(Path.Combine(_instances.GetInstanceDir(instanceId), FolderFor(kind)));
         Directory.CreateDirectory(dir);
 
         var installed = new List<string>();
-        string title = $"專案 {projectId}";
+        string title = Loc.T("CurseForgeService.007", projectId);
         using (var info = await Api(HttpMethod.Get, $"mods/{projectId}", null, ct))
             title = Str(info.RootElement.GetProperty("data"), "name") ?? title;
 
         await InstallProjectAsync(int.Parse(projectId), kind, cfg, dir, new HashSet<int>(), 0, installed, progress, ct);
-        progress?.Report(("完成", 100));
+        progress?.Report((Loc.T("Common.097"), 100));
         return new CfFileResult(title, installed);
     }
 
@@ -186,7 +186,7 @@ public partial class CurseForgeService
         IReadOnlyDictionary<string, string>? pinned = null)
     {
         if (!seen.Add(projectId) || depth > 5) return;
-        progress?.Report(($"查詢檔案（{projectId}）", 0));
+        progress?.Report((Loc.T("CurseForgeService.008", projectId), 0));
 
         PickedFile? file;
         if (pinned is not null && pinned.TryGetValue(projectId.ToString(), out var pinFile) && int.TryParse(pinFile, out var pinFileId))
@@ -196,7 +196,7 @@ public partial class CurseForgeService
             file = new PickedFile(pd, pd.RootElement.GetProperty("data"));
         }
         else file = await PickFileAsync(projectId, cfg, kind, ct);
-        if (file is null) throw new InvalidOperationException($"找不到適用於 {cfg.McVersion}{(kind == ContentKind.Mod ? " / " + cfg.Loader : "")} 的檔案（專案 {projectId}）");
+        if (file is null) throw new InvalidOperationException(Loc.T("CurseForgeService.009", cfg.McVersion, (kind == ContentKind.Mod ? " / " + cfg.Loader : ""), projectId));
         using var keep = file.Doc;
         var f = file.File;
 
@@ -213,12 +213,12 @@ public partial class CurseForgeService
         {
             string site = "";
             try { using var i = await Api(HttpMethod.Get, $"mods/{projectId}", null, ct); site = i.RootElement.GetProperty("data").TryGetProperty("links", out var lk) ? Str(lk, "websiteUrl") ?? "" : ""; } catch { }
-            throw new InvalidOperationException($"「{fileName}」作者不開放第三方啟動器下載，請到 CurseForge 網站手動下載後放進 {Path.GetFileName(dir)} 資料夾。{site}");
+            throw new InvalidOperationException(Loc.T("CurseForgeService.010", fileName, Path.GetFileName(dir), site));
         }
 
         var dest = Path.GetFullPath(Path.Combine(dir, fileName));
-        if (!dest.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException("不安全的檔名：" + fileName);
-        progress?.Report(($"下載 {fileName}", 0));
+        if (!dest.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException(Loc.T("Common.098") + fileName);
+        progress?.Report((Loc.T("Common.082", fileName), 0));
         await DownloadVerifiedAsync(url, dest, HashOf(f), ct);
         installed.Add(fileName);
     }
@@ -275,10 +275,10 @@ public partial class CurseForgeService
     public async Task<CfInstallResult> InstallModpackAsync(string projectId, IProgress<(string Stage, double Percent)>? progress = null, CancellationToken ct = default, int? fileId = null)
     {
         // 1. 找整合包的最新檔案
-        progress?.Report(("取得整合包資訊", 0));
+        progress?.Report((Loc.T("CurseForgeService.011"), 0));
         string packName; int packFileId; string? packUrl; string packFileName; (string Algo, string Value)? packHash;
         using (var info = await Api(HttpMethod.Get, $"mods/{projectId}", null, ct))
-            packName = Str(info.RootElement.GetProperty("data"), "name") ?? "CurseForge 整合包";
+            packName = Str(info.RootElement.GetProperty("data"), "name") ?? Loc.T("CurseForgeService.012");
         if (fileId is int want)
         {
             using var one = await Api(HttpMethod.Get, $"mods/{projectId}/files/{want}", null, ct);
@@ -291,7 +291,7 @@ public partial class CurseForgeService
         else using (var files = await Api(HttpMethod.Get, $"mods/{projectId}/files?pageSize=20", null, ct))
         {
             var arr = files.RootElement.GetProperty("data").EnumerateArray().ToList();
-            if (arr.Count == 0) throw new InvalidOperationException("此整合包沒有可下載的檔案");
+            if (arr.Count == 0) throw new InvalidOperationException(Loc.T("CurseForgeService.013"));
             var f = arr.FirstOrDefault(x => Int(x, "releaseType") == 1);
             if (f.ValueKind == JsonValueKind.Undefined) f = arr[0];
             packFileId = f.GetProperty("id").GetInt32();
@@ -300,12 +300,12 @@ public partial class CurseForgeService
             packHash = HashOf(f);
         }
         packUrl ??= await GetDownloadUrl(int.Parse(projectId), packFileId, ct)
-            ?? throw new InvalidOperationException("此整合包作者不開放第三方啟動器下載，請到 CurseForge 網站手動下載後，用「匯入本機整合包」匯入。");
+            ?? throw new InvalidOperationException(Loc.T("CurseForgeService.014"));
 
         var tmp = Path.Combine(Path.GetTempPath(), $"ieml_cf_{Guid.NewGuid():N}.zip");
         try
         {
-            progress?.Report(($"下載整合包 {packFileName}", 0));
+            progress?.Report((Loc.T("CurseForgeService.015", packFileName), 0));
             await DownloadVerifiedAsync(packUrl, tmp, packHash, ct);
             return await InstallFromZipAsync(tmp, packName, progress, ct);
         }
@@ -316,7 +316,7 @@ public partial class CurseForgeService
     /// 自動判斷格式：有 manifest.json → CurseForge 整合包（需要金鑰以取得模組下載資訊）；有 modrinth.index.json → .mrpack（不需要金鑰）。
     public async Task<CfInstallResult> ImportLocalAsync(string path, IProgress<(string Stage, double Percent)>? progress = null, CancellationToken ct = default)
     {
-        if (!File.Exists(path)) throw new FileNotFoundException("找不到檔案", path);
+        if (!File.Exists(path)) throw new FileNotFoundException(Loc.T("Common.090"), path);
         bool isCf, isMr;
         using (var zip = ZipFile.OpenRead(path))
         {
@@ -327,14 +327,14 @@ public partial class CurseForgeService
 
         if (isMr)
         {
-            progress?.Report(("匯入 Modrinth 整合包", 0));
+            progress?.Report((Loc.T("CurseForgeService.016"), 0));
             var id = await new ModrinthService(_instances).ImportMrpackAsync(path, baseName, ct);
             var cfg = await _instances.GetAsync(id);
-            progress?.Report(("完成", 100));
+            progress?.Report((Loc.T("Common.097"), 100));
             return new CfInstallResult(id, cfg?.Name ?? baseName, 0, Array.Empty<string>());
         }
         if (isCf) return await InstallFromZipAsync(path, baseName, progress, ct);
-        throw new InvalidDataException("不是支援的整合包（需要 CurseForge 的 manifest.json 或 Modrinth 的 modrinth.index.json）");
+        throw new InvalidDataException(Loc.T("CurseForgeService.017"));
     }
 
     // ---------- 共用：從 CurseForge 整合包 zip 建立實例 ----------
@@ -344,7 +344,7 @@ public partial class CurseForgeService
         try
         {
             using var zip = ZipFile.OpenRead(zipPath);
-            var mEntry = zip.GetEntry("manifest.json") ?? throw new InvalidDataException("不是有效的 CurseForge 整合包（沒有 manifest.json）");
+            var mEntry = zip.GetEntry("manifest.json") ?? throw new InvalidDataException(Loc.T("CurseForgeService.018"));
             using var manifest = JsonDocument.Parse(mEntry.Open());
             var root = manifest.RootElement;
             var mc = root.GetProperty("minecraft");
@@ -359,12 +359,12 @@ public partial class CurseForgeService
             string Safe(string rel)
             {
                 var full = Path.GetFullPath(Path.Combine(dir, rel));
-                if (!full.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException("整合包含有不安全的路徑：" + rel);
+                if (!full.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException(Loc.T("Common.099") + rel);
                 return full;
             }
 
             // overrides
-            progress?.Report(("解壓縮設定檔", 0));
+            progress?.Report((Loc.T("CurseForgeService.019"), 0));
             var prefix = overrides.TrimEnd('/') + "/";
             var blocked = new List<string>(); var unlistedJars = new List<string>();
             foreach (var e in zip.Entries)
@@ -384,9 +384,9 @@ public partial class CurseForgeService
                 ? fl.EnumerateArray().Select(f => (ProjectId: f.GetProperty("projectID").GetInt32(), FileId: f.GetProperty("fileID").GetInt32())).ToList()
                 : new List<(int ProjectId, int FileId)>();
             if (refs.Count > 0 && !CurseForgeSettings.HasKey)
-                throw new InvalidOperationException("這個整合包需要 CurseForge API 金鑰才能取得模組下載資訊，請先在視窗上方填入金鑰。");
+                throw new InvalidOperationException(Loc.T("CurseForgeService.020"));
 
-            progress?.Report(("取得模組資訊", 0));
+            progress?.Report((Loc.T("CurseForgeService.021"), 0));
             var fileInfo = new Dictionary<int, JsonElement>();   // fileId -> file json
             var modInfo = new Dictionary<int, JsonElement>();    // modId -> mod json
             var keep = new List<JsonDocument>();                  // 讓 JsonElement 在下載期間保持有效
@@ -409,7 +409,7 @@ public partial class CurseForgeService
                 int done = 0, total = Math.Max(refs.Count, 1), installed = 0;
                 var tasks = refs.Select(r => Task.Run(async () =>
                 {
-                    string label = $"模組 {r.ProjectId}";
+                    string label = Loc.T("CurseForgeService.022", r.ProjectId);
                     try
                     {
                         modInfo.TryGetValue(r.ProjectId, out var mod);
@@ -417,12 +417,12 @@ public partial class CurseForgeService
                         string site = mod.ValueKind == JsonValueKind.Object && mod.TryGetProperty("links", out var lk) ? Str(lk, "websiteUrl") ?? "" : "";
                         int classId = mod.ValueKind == JsonValueKind.Object ? Int(mod, "classId") ?? ClassMods : ClassMods;
 
-                        if (!fileInfo.TryGetValue(r.FileId, out var f)) { lock (manual) manual.Add($"{label}（找不到檔案 {r.FileId}）{site}"); return; }
-                        if (classId == ClassWorlds) { lock (manual) manual.Add($"{label}（地圖／存檔，請手動放進 saves）{site}"); return; }
+                        if (!fileInfo.TryGetValue(r.FileId, out var f)) { lock (manual) manual.Add(Loc.T("CurseForgeService.023", label, r.FileId, site)); return; }
+                        if (classId == ClassWorlds) { lock (manual) manual.Add(Loc.T("CurseForgeService.024", label, site)); return; }
 
                         var fileName = Path.GetFileName(Str(f, "fileName") ?? $"{r.FileId}.jar");
                         var url = Str(f, "downloadUrl") ?? await GetDownloadUrl(r.ProjectId, r.FileId, ct);
-                        if (url is null) { lock (manual) manual.Add($"{label}（{fileName}，作者不開放第三方下載）{site}"); return; }
+                        if (url is null) { lock (manual) manual.Add(Loc.T("CurseForgeService.025", label, fileName, site)); return; }
 
                         var sub = classId switch { ClassResourcePacks => "resourcepacks", ClassShaders => "shaderpacks", _ => "mods" };
                         await gate.WaitAsync(ct);
@@ -430,15 +430,15 @@ public partial class CurseForgeService
                         finally { gate.Release(); }
                     }
                     catch (OperationCanceledException) { throw; }
-                    catch (Exception ex) { lock (manual) manual.Add($"{label}（下載失敗：{ex.Message}）"); }
-                    finally { progress?.Report(($"下載模組 {Interlocked.Increment(ref done)}/{refs.Count}", 100.0 * done / total)); }
+                    catch (Exception ex) { lock (manual) manual.Add(Loc.T("CurseForgeService.026", label, ex.Message)); }
+                    finally { progress?.Report((Loc.T("CurseForgeService.027", Interlocked.Increment(ref done), refs.Count), 100.0 * done / total)); }
                 }, ct)).ToList();
                 await Task.WhenAll(tasks);
 
                 if (manual.Count > 0)
                     await File.WriteAllLinesAsync(Path.Combine(dir, "manual-downloads.txt"),
-                        new[] { "以下檔案沒有自動安裝，請到 CurseForge 網站手動下載後放進對應資料夾：", "" }.Concat(manual), ct);
-                progress?.Report(("完成", 100));
+                        new[] { Loc.T("CurseForgeService.028"), "" }.Concat(manual), ct);
+                progress?.Report((Loc.T("Common.097"), 100));
                 createdId = null; // 成功，不要清掉
                 return new CfInstallResult(cfg.Id, name, installed, manual);
             }
@@ -473,7 +473,7 @@ public partial class CurseForgeService
     /// 取得地圖最新（優先正式版）檔案的下載網址；作者不開放第三方下載時丟出說明。
     public async Task<MapDownload> GetWorldDownloadAsync(string projectId, CancellationToken ct = default)
     {
-        string title = $"地圖 {projectId}", site = "";
+        string title = Loc.T("CurseForgeService.029", projectId), site = "";
         using (var info = await Api(HttpMethod.Get, $"mods/{projectId}", null, ct))
         {
             var data = info.RootElement.GetProperty("data");
@@ -486,11 +486,11 @@ public partial class CurseForgeService
             .OrderBy(x => Int(x, "releaseType") ?? 9)
             .ThenByDescending(x => DateTime.TryParse(Str(x, "fileDate"), out var dt) ? dt : DateTime.MinValue)
             .Select(x => (JsonElement?)x).FirstOrDefault()
-            ?? throw new InvalidOperationException("這張地圖沒有可下載的檔案");
+            ?? throw new InvalidOperationException(Loc.T("CurseForgeService.030"));
         int fileId = best.GetProperty("id").GetInt32();
         var fileName = Path.GetFileName(Str(best, "fileName") ?? $"{fileId}.zip");
         var url = Str(best, "downloadUrl") ?? await GetDownloadUrl(int.Parse(projectId), fileId, ct)
-            ?? throw new InvalidOperationException($"「{title}」作者不開放第三方啟動器下載，請到 CurseForge 網站手動下載後，用「匯入 zip」匯入。{site}");
+            ?? throw new InvalidOperationException(Loc.T("CurseForgeService.031", title, site));
         return new MapDownload(title, fileName, url, HashOf(best));
     }
 
@@ -526,7 +526,7 @@ public partial class CurseForgeService
             "neoforge" => (LoaderType.NeoForge, ver),
             "fabric" => (LoaderType.Fabric, ver),
             "quilt" => (LoaderType.Quilt, ver),
-            _ => throw new NotSupportedException($"不支援的載入器：{id}")
+            _ => throw new NotSupportedException(Loc.T("CurseForgeService.032", id))
         };
     }
 
@@ -534,7 +534,7 @@ public partial class CurseForgeService
     static async Task DownloadVerifiedAsync(string url, string dest, (string Algo, string Value)? hash, CancellationToken ct)
     {
         var name = Path.GetFileName(dest);
-        if (hash is null) throw new InvalidDataException($"{name} 沒有官方檢查碼可驗證，已拒絕安裝。");
+        if (hash is null) throw new InvalidDataException(Loc.T("CurseForgeService.033", name));
         var uri = new Uri(url); DownloadPolicy.Require(uri);
         var (algo, want) = hash.Value;
         if (File.Exists(dest) && string.Equals(HashFile(dest, algo), want, StringComparison.OrdinalIgnoreCase)) return;
@@ -547,7 +547,7 @@ public partial class CurseForgeService
             DownloadPolicy.Require(res.RequestMessage?.RequestUri ?? uri);       // 轉址後的最終網域也要在白名單
             await using (var fs = File.Create(part)) await res.Content.CopyToAsync(fs, ct);
             if (!string.Equals(HashFile(part, algo), want, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"檢查碼不符，已刪除：{name}");
+                throw new InvalidDataException(Loc.T("Common.100", name));
             File.Move(part, dest, true);
         }
         catch { try { if (File.Exists(part)) File.Delete(part); } catch { } throw; }

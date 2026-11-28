@@ -21,16 +21,16 @@ public partial class SeedMapPage : UserControl
         Loaded += (_, _) =>
         {
             if (!SeedMapService.IsAvailable())
-                StatusText.Text = "找不到 ieml_cubiomes.dll，請先依 native\\README.md 編譯並放到啟動器資料夾。";
+                StatusText.Text = Loc.T("SeedMapPage.010");
         };
     }
 
     bool ReadInputs(out long seed, out int cx, out int cz, out int r)
     {
         seed = 0; cx = cz = r = 0;
-        if (string.IsNullOrWhiteSpace(VersionBox.Text)) { StatusText.Text = "請輸入 MC 版本（例如 1.21.1）"; return false; }
-        if (!int.TryParse(CxBox.Text, out cx) || !int.TryParse(CzBox.Text, out cz)) { StatusText.Text = "座標必須是整數"; return false; }
-        if (!int.TryParse(RadiusBox.Text, out r) || r < 16 || r > 20000) { StatusText.Text = "半徑請輸入 16～20000"; return false; }
+        if (string.IsNullOrWhiteSpace(VersionBox.Text)) { StatusText.Text = Loc.T("SeedMapPage.011"); return false; }
+        if (!int.TryParse(CxBox.Text, out cx) || !int.TryParse(CzBox.Text, out cz)) { StatusText.Text = Loc.T("SeedMapPage.012"); return false; }
+        if (!int.TryParse(RadiusBox.Text, out r) || r < 16 || r > 20000) { StatusText.Text = Loc.T("SeedMapPage.013"); return false; }
         seed = SeedMapService.ParseSeed(SeedBox.Text);
         return true;
     }
@@ -40,7 +40,7 @@ public partial class SeedMapPage : UserControl
         if (!ReadInputs(out var seed, out var cx, out var cz, out var r)) return;
         if (StructBox.SelectedItem is not StructItem sel) return;
         string key = sel.Key, display = sel.Display, mc = VersionBox.Text.Trim();
-        StatusText.Text = "搜尋中…";
+        StatusText.Text = Loc.T("Common.024");
         try
         {
             // 大範圍可能要算一陣子，放到背景執行緒避免卡住介面
@@ -49,11 +49,11 @@ public partial class SeedMapPage : UserControl
             HitList.ItemsSource = hits.Select(h =>
             {
                 var dist = (int)Math.Sqrt((double)(h.X - cx) * (h.X - cx) + (double)(h.Z - cz) * (h.Z - cz));
-                return $"X {h.X,7}   Z {h.Z,7}   距離 {dist} 格";
+                return Loc.T("SeedMapPage.014", $"{h.X,7}", $"{h.Z,7}", dist);
             }).ToList();
-            StatusText.Text = $"找到 {hits.Count} 個「{display}」（種子數值：{seed}）";
+            StatusText.Text = Loc.T("SeedMapPage.015", hits.Count, display, seed);
         }
-        catch (Exception ex) { StatusText.Text = "查詢失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.055") + ex.Message; }
     }
 
     async void Biome_Click(object s, RoutedEventArgs e)
@@ -63,16 +63,16 @@ public partial class SeedMapPage : UserControl
         try
         {
             var b = await Task.Run(() => _svc.GetBiome(seed, mc, cx, cz));
-            StatusText.Text = $"({cx}, {cz}) 的群系：{b}";
+            StatusText.Text = Loc.T("SeedMapPage.016", cx, cz, b);
         }
-        catch (Exception ex) { StatusText.Text = "查詢失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.055") + ex.Message; }
     }
 
     void Copy_Click(object s, RoutedEventArgs e)
     {
         var i = HitList.SelectedIndex;
-        if (i < 0 || i >= _hits.Count) { StatusText.Text = "請先在清單選一筆"; return; }
+        if (i < 0 || i >= _hits.Count) { StatusText.Text = Loc.T("SeedMapPage.017"); return; }
         Clipboard.SetText($"{_hits[i].X} {_hits[i].Z}");
-        StatusText.Text = $"已複製座標 {_hits[i].X} {_hits[i].Z}";
+        StatusText.Text = Loc.T("SeedMapPage.018", _hits[i].X, _hits[i].Z);
     }
 }

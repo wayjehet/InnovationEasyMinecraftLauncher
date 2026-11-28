@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using IEML.Core.Plugins;
+using IEML.Core.Services;
 namespace IEML.App;
 
 static class PluginUi
@@ -64,15 +65,15 @@ public sealed class PluginPageView : UserControl
     {
         _getters.Clear(); _inputs.Clear(); _count = 0;
         var root = new StackPanel { Margin = new Thickness(8) };
-        root.Children.Add(PluginUi.Text($"此頁面由插件「{_rt.Plugin.Manifest.Name}」提供（在沙盒中執行）", 11, muted: true));
+        root.Children.Add(PluginUi.Text(Loc.T("PluginViews.001", _rt.Plugin.Manifest.Name), 11, muted: true));
 
         var json = _rt.Dispatch("page.render", new JsonObject { ["id"] = _pageId, ["values"] = values.DeepClone() });
         if (json is null)
-            root.Children.Add(PluginUi.Text(_rt.LastError ?? "這個頁面沒有內容。", 13));
+            root.Children.Add(PluginUi.Text(_rt.LastError ?? Loc.T("PluginViews.002"), 13));
         else
         {
             try { root.Children.Add(Build(JsonNode.Parse(json), 0)); }
-            catch (Exception ex) { root.Children.Add(PluginUi.Text("頁面格式錯誤：" + ex.Message, 13)); }
+            catch (Exception ex) { root.Children.Add(PluginUi.Text(Loc.T("PluginViews.003") + ex.Message, 13)); }
         }
         Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = root };
     }
@@ -163,7 +164,7 @@ public sealed class PluginPageView : UserControl
                 return line;
             }
 
-            default: return PluginUi.Text($"（不支援的元件：{J.Clip(type, 20)}）", 12, muted: true);
+            default: return PluginUi.Text(Loc.T("PluginViews.004", J.Clip(type, 20)), 12, muted: true);
         }
     }
 }
@@ -182,14 +183,14 @@ public sealed class PluginsPage : UserControl
 
         var top = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
         var bar = new WrapPanel();
-        var open = new Button { Content = "開啟插件資料夾", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
+        var open = new Button { Content = Loc.T("PluginViews.005"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
         open.Click += (_, _) => _mgr.OpenFolder();
-        var reload = new Button { Content = "重新載入", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
+        var reload = new Button { Content = Loc.T("PluginViews.006"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
         reload.SetResourceReference(StyleProperty, "GhostButton");
         reload.Click += (_, _) => _mgr.LoadAll();
         bar.Children.Add(open); bar.Children.Add(reload);
         top.Children.Add(bar);
-        top.Children.Add(PluginUi.Text("插件在沙盒中執行：預設全部停用、沒有任何權限。每個權限都要你逐項勾選，插件的程式碼怎麼寫都繞不過這個檢查。", 12, muted: true));
+        top.Children.Add(PluginUi.Text(Loc.T("PluginViews.007"), 12, muted: true));
 
         var dock = new DockPanel { Margin = new Thickness(8) };
         DockPanel.SetDock(top, Dock.Top);
@@ -205,7 +206,7 @@ public sealed class PluginsPage : UserControl
     {
         _list.Children.Clear();
         if (_mgr.Installed.Count == 0)
-            _list.Children.Add(PluginUi.Text("還沒有插件。把插件資料夾（含 plugin.json 與 main.js）放進插件資料夾後按「重新載入」。", 13, muted: true));
+            _list.Children.Add(PluginUi.Text(Loc.T("PluginViews.008"), 13, muted: true));
 
         foreach (var p in _mgr.Installed)
         {
@@ -213,12 +214,12 @@ public sealed class PluginsPage : UserControl
             var card = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 10) };
             card.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
             var body = new StackPanel();
-            body.Children.Add(PluginUi.Text($"{m.Name}　v{m.Version}" + (m.Author.Length > 0 ? $"　作者：{m.Author}" : ""), 15, bold: true));
+            body.Children.Add(PluginUi.Text($"{m.Name}　v{m.Version}" + (m.Author.Length > 0 ? Loc.T("PluginViews.009", m.Author) : ""), 15, bold: true));
             if (m.Description.Length > 0) body.Children.Add(PluginUi.Text(m.Description, 12, muted: true));
 
             if (p.Error is not null)
             {
-                var err = PluginUi.Text("無法載入：" + p.Error, 12);
+                var err = PluginUi.Text(Loc.T("PluginViews.010") + p.Error, 12);
                 err.Foreground = System.Windows.Media.Brushes.IndianRed;
                 body.Children.Add(err);
                 card.Child = body; _list.Children.Add(card);
@@ -226,7 +227,7 @@ public sealed class PluginsPage : UserControl
             }
 
             var st = _mgr.StateOf(m.Id);
-            var enable = new CheckBox { Content = "啟用這個插件", IsChecked = st.Enabled, Margin = new Thickness(0, 8, 0, 4) };
+            var enable = new CheckBox { Content = Loc.T("PluginViews.011"), IsChecked = st.Enabled, Margin = new Thickness(0, 8, 0, 4) };
             var id = m.Id;
             enable.Click += (_, _) => _mgr.SetEnabled(id, enable.IsChecked == true);
             body.Children.Add(enable);
@@ -238,16 +239,16 @@ public sealed class PluginsPage : UserControl
                 body.Children.Add(err);
             }
 
-            if (m.Permissions.Count == 0) body.Children.Add(PluginUi.Text("這個插件沒有要求任何權限。", 12, muted: true));
+            if (m.Permissions.Count == 0) body.Children.Add(PluginUi.Text(Loc.T("PluginViews.012"), 12, muted: true));
             else
             {
-                body.Children.Add(PluginUi.Text("權限（預設全部關閉，勾選才會授權）：", 12, muted: true));
+                body.Children.Add(PluginUi.Text(Loc.T("PluginViews.013"), 12, muted: true));
                 foreach (var perm in m.Permissions)
                 {
                     var (text, danger) = Perm.All[perm];
-                    var label = (danger ? "⚠ " : "") + text + (perm == Perm.NetHttp ? $"　網域：{string.Join("、", m.NetworkHosts)}" : "");
+                    var label = (danger ? "⚠ " : "") + text + (perm == Perm.NetHttp ? Loc.T("PluginViews.014", string.Join("、", m.NetworkHosts)) : "");
                     if (perm == Perm.Exec && m.Exec.Count > 0)
-                        label += "　程式：" + string.Join("、", m.Exec.Select(d => d.Id));
+                        label += Loc.T("PluginViews.015") + string.Join("、", m.Exec.Select(d => d.Id));
                     var cb = new CheckBox { Content = label, IsChecked = st.Granted.Contains(perm), Margin = new Thickness(8, 3, 0, 3) };
                     if (danger) cb.Foreground = System.Windows.Media.Brushes.Orange;
                     var pc = perm;
@@ -257,11 +258,11 @@ public sealed class PluginsPage : UserControl
                         {
                             // exec 要先同意協議；同意綁定插件版本與程式清單，任何一項變動都要重新同意
                             var list = string.Join("\n", m.Exec.Select(d => $"• {d.Id}（{d.File}）" + (d.Description.Length > 0 ? "：" + d.Description : "")));
-                            var ok = await Dialogs.ConfirmAsync("允許插件執行外部程式",
-                                $"插件「{m.Name}」要求能執行下列程式：\n{list}\n\n" +
-                                "• 這些程式會以你的 Windows 權限執行，沙盒管不到它們，可能讀寫你的檔案或連網。\n" +
-                                "• 每次執行前，啟動器都會再問你一次。\n• 程式檔案被更換（雜湊不符）時會拒絕執行。\n• 插件更新或程式清單變動後，需要重新同意。",
-                                "我了解風險，允許", "取消");
+                            var ok = await Dialogs.ConfirmAsync(Loc.T("PluginViews.016"),
+                                Loc.T("PluginViews.017", m.Name, list) +
+                                Loc.T("PluginViews.018") +
+                                Loc.T("PluginViews.019"),
+                                Loc.T("PluginViews.020"), Loc.T("Common.034"));
                             if (!ok) { cb.IsChecked = false; return; }
                             _mgr.AcceptExec(id);
                             return;
@@ -276,22 +277,22 @@ public sealed class PluginsPage : UserControl
             foreach (var sd in m.Secrets)
             {
                 var hasKey = _mgr.HasSecret(id, sd.Name);
-                body.Children.Add(PluginUi.Text($"金鑰：{sd.Label}　只會送往 {sd.Host}，插件讀不到內容　狀態：{(hasKey ? "已設定" : "未設定")}", 12));
+                body.Children.Add(PluginUi.Text(Loc.T("PluginViews.021", sd.Label, sd.Host, (hasKey ? Loc.T("PluginViews.029") : Loc.T("PluginViews.030"))), 12));
                 var krow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 2, 0, 6) };
                 var pb = new PasswordBox { Width = 260, MaxLength = 4000, Margin = new Thickness(0, 0, 8, 0) };
-                var save = new Button { Content = "儲存", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0) };
-                var clear = new Button { Content = "清除", Padding = new Thickness(12, 4, 12, 4) };
+                var save = new Button { Content = Loc.T("Common.056"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0) };
+                var clear = new Button { Content = Loc.T("Common.057"), Padding = new Thickness(12, 4, 12, 4) };
                 clear.SetResourceReference(StyleProperty, "GhostButton");
                 var secretName = sd.Name;
                 save.Click += (_, _) =>
                 {
                     try { _mgr.SetSecret(id, secretName, pb.Password); pb.Clear(); _mgr.RaiseChanged(); }
-                    catch (Exception ex) { _ = Dialogs.InfoAsync("無法儲存金鑰", ex.Message); }
+                    catch (Exception ex) { _ = Dialogs.InfoAsync(Loc.T("PluginViews.022"), ex.Message); }
                 };
                 clear.Click += (_, _) =>
                 {
                     try { _mgr.SetSecret(id, secretName, ""); _mgr.RaiseChanged(); }
-                    catch (Exception ex) { _ = Dialogs.InfoAsync("無法清除金鑰", ex.Message); }
+                    catch (Exception ex) { _ = Dialogs.InfoAsync(Loc.T("PluginViews.023"), ex.Message); }
                 };
                 krow.Children.Add(pb); krow.Children.Add(save); krow.Children.Add(clear);
                 body.Children.Add(krow);
@@ -300,12 +301,12 @@ public sealed class PluginsPage : UserControl
             // 釘選到「更多」：插件只能申請，要你核准才會出現
             if (m.Contributes.Pins.Count > 0)
             {
-                body.Children.Add(PluginUi.Text("這個插件想在「更多」頁新增入口（核准後才會出現）：", 12, muted: true));
+                body.Children.Add(PluginUi.Text(Loc.T("PluginViews.024"), 12, muted: true));
                 foreach (var pin in m.Contributes.Pins)
                 {
                     var approved = PinPolicy.IsApproved(st.PinApprovals, pin);
                     var changed = st.PinApprovals.ContainsKey(pin.Id) && !approved;
-                    var pinLabel = (pin.Icon.Length > 0 ? pin.Icon + " " : "") + $"{pin.Title}（{m.Name}）　→ 開啟頁面「{pin.Page}」" + (changed ? "　⚠ 內容已變更，需要重新核准" : "");
+                    var pinLabel = (pin.Icon.Length > 0 ? pin.Icon + " " : "") + Loc.T("PluginViews.025", pin.Title, m.Name, pin.Page) + (changed ? Loc.T("PluginViews.026") : "");
                     var pcb = new CheckBox { Content = pinLabel, IsChecked = approved, Margin = new Thickness(8, 3, 0, 3) };
                     var pinId = pin.Id;
                     pcb.Click += (_, _) => _mgr.SetPinApproved(id, pinId, pcb.IsChecked == true);
@@ -319,7 +320,7 @@ public sealed class PluginsPage : UserControl
                 foreach (var (pid, info) in rt.Pages)
                 {
                     var pageId = pid;
-                    var b = new Button { Content = "開啟：" + info.Title, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
+                    var b = new Button { Content = Loc.T("PluginViews.027") + info.Title, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
                     b.Click += (_, _) => _mgr.OpenPageDeferred(rt, pageId);
                     pages.Children.Add(b);
                 }
@@ -333,7 +334,7 @@ public sealed class PluginsPage : UserControl
         string[] logs; lock (_mgr.Logs) logs = _mgr.Logs.TakeLast(12).ToArray();
         if (logs.Length > 0)
         {
-            _list.Children.Add(PluginUi.Text("最近紀錄（含被拒絕的呼叫）：", 12, muted: true));
+            _list.Children.Add(PluginUi.Text(Loc.T("PluginViews.028"), 12, muted: true));
             _list.Children.Add(PluginUi.Text(string.Join("\n", logs), 11, muted: true));
         }
     }

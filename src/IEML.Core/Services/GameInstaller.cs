@@ -13,23 +13,24 @@ public class GameInstaller
 
     public async Task PrepareAsync(Guid instanceId, IProgress<(string Stage, double Percent)>? progress = null, CancellationToken ct = default)
     {
-        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException("找不到實例");
+        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException(Loc.T("Common.096"));
+        if (LegacyInstances.TryGet(cfg.Id, out _)) { progress?.Report((Loc.T("Common.097"), 100)); return; }   // 傳統目錄的版本已經存在，不需要預先安裝
 
-        progress?.Report(("檢查 Java", 0));
+        progress?.Report((Loc.T("Common.104"), 0));
         var java = await _java.ResolveAsync(cfg, progress, ct);
 
         var path = new MinecraftPath(_instances.GetInstanceDir(cfg.Id));
         SharedCache.Apply(path, cfg.Loader); // 共用 libraries／assets／runtime（Forge／NeoForge 除外），與啟動時一致
         var launcher = new MinecraftLauncher(path);
         launcher.FileProgressChanged += (_, e) =>
-            progress?.Report(($"下載 {e.Name}", e.TotalTasks == 0 ? 0 : 100.0 * e.ProgressedTasks / e.TotalTasks));
+            progress?.Report((Loc.T("Common.082", e.Name), e.TotalTasks == 0 ? 0 : 100.0 * e.ProgressedTasks / e.TotalTasks));
 
-        progress?.Report(("下載遊戲檔案", 0));
+        progress?.Report((Loc.T("GameInstaller.001"), 0));
         await launcher.InstallAsync(cfg.McVersion, ct); // Forge／NeoForge 的安裝程式需要先有原版
 
         if (cfg.Loader != LoaderType.Vanilla)
         {
-            progress?.Report(($"安裝 {cfg.Loader}", 0));
+            progress?.Report((Loc.T("Common.105", cfg.Loader), 0));
             var before = cfg.LoaderVersion;
             var savedJava = cfg.JavaPath;
             cfg.JavaPath = java.Path; // 載入器安裝程式也要用選好的 Java；完成後還原，避免把自動選的路徑存進實例設定
@@ -38,9 +39,9 @@ public class GameInstaller
             finally { cfg.JavaPath = savedJava; }
             if (before != cfg.LoaderVersion) await _instances.SaveAsync(cfg);
 
-            progress?.Report(($"下載 {cfg.Loader} 所需檔案", 0));
+            progress?.Report((Loc.T("GameInstaller.002", cfg.Loader), 0));
             await launcher.InstallAsync(versionId, ct);
         }
-        progress?.Report(("完成", 100));
+        progress?.Report((Loc.T("Common.097"), 100));
     }
 }

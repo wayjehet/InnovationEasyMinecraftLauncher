@@ -26,27 +26,29 @@ public class LaunchService : ILaunchService
     public async Task<int> LaunchAsync(Guid instanceId, IProgress<(string Stage, double Percent)>? progress = null, CancellationToken ct = default, Guid? accountIdOverride = null, string? serverOverride = null)
     {
         try { return await LaunchCoreAsync(instanceId, progress, ct, accountIdOverride, serverOverride); }
-        catch (OperationCanceledException) { GameLog.Append("=== 啟動已取消 ==="); throw; }
-        catch (Exception ex) { GameLog.Append("=== 啟動失敗：" + ex.Message + " ==="); throw; }
+        catch (OperationCanceledException) { GameLog.Append(Loc.T("LaunchService.001")); throw; }
+        catch (Exception ex) { GameLog.Append(Loc.T("LaunchService.002") + ex.Message + " ==="); throw; }
     }
 
     async Task<int> LaunchCoreAsync(Guid instanceId, IProgress<(string Stage, double Percent)>? progress, CancellationToken ct, Guid? accountIdOverride, string? serverOverride)
     {
-        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException("找不到實例");
+        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException(Loc.T("Common.096"));
         var accId = accountIdOverride ?? cfg.AccountId;
-        if (accId is null) throw new InvalidOperationException("此實例尚未選擇帳號");
-        progress?.Report(("驗證帳號", 0));
+        if (accId is null) throw new InvalidOperationException(Loc.T("LaunchService.003"));
+        progress?.Report((Loc.T("LaunchService.004"), 0));
         MSession session = await _accounts.GetSessionAsync(accId.Value);
 
-        progress?.Report(("檢查 Java", 0));
+        progress?.Report((Loc.T("Common.104"), 0));
         var java = await _java.ResolveAsync(cfg, progress, ct);
         GameLog.Append($"Java {java.Major}（{java.SourceText}）：{java.Path}");
 
         var path = new MinecraftPath(_instances.GetInstanceDir(cfg.Id));
-        SharedCache.Apply(path, cfg.Loader); // 共用 libraries/assets/runtime（Forge/NeoForge 除外）
+        var legacy = LegacyInstances.TryGet(cfg.Id, out var le);      // 傳統 .minecraft 目錄的版本
+        if (legacy) LegacyInstances.Apply(path, le!.Root);            // 遊戲目錄＝版本資料夾（隔離），函式庫／資源用根目錄的
+        else SharedCache.Apply(path, cfg.Loader); // 共用 libraries/assets/runtime（Forge/NeoForge 除外）
         var launcher = new MinecraftLauncher(path);
         launcher.FileProgressChanged += (_, e) =>
-            progress?.Report(($"下載 {e.Name}", e.TotalTasks == 0 ? 0 : 100.0 * e.ProgressedTasks / e.TotalTasks));
+            progress?.Report((Loc.T("Common.082", e.Name), e.TotalTasks == 0 ? 0 : 100.0 * e.ProgressedTasks / e.TotalTasks));
 
         var opt = new MLaunchOption
         {
@@ -59,17 +61,17 @@ public class LaunchService : ILaunchService
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(a => new MArgument(a)).ToArray()
         };
 
-        progress?.Report(("準備啟動", 0));
-        var versionId = cfg.McVersion;
-        if (cfg.Loader != LoaderType.Vanilla)
+        progress?.Report((Loc.T("LaunchService.005"), 0));
+        var versionId = legacy ? le!.VersionId : cfg.McVersion;
+        if (!legacy && cfg.Loader != LoaderType.Vanilla)      // 傳統目錄的載入器已經裝好了，不重裝
         {
             if (cfg.Loader is LoaderType.Forge or LoaderType.NeoForge)
             {
                 // installers need vanilla (and the bundled Java runtime) present first
-                progress?.Report(("安裝原版", 0));
+                progress?.Report((Loc.T("LaunchService.006"), 0));
                 await launcher.InstallAsync(cfg.McVersion, ct);
             }
-            progress?.Report(($"安裝 {cfg.Loader}", 0));
+            progress?.Report((Loc.T("Common.105", cfg.Loader), 0));
             var before = cfg.LoaderVersion;
             // 載入器安裝程式也要用選好的 Java；暫時覆蓋 JavaPath，完成後還原，避免把自動選的路徑存進實例設定
             var savedJava = cfg.JavaPath;
@@ -80,7 +82,7 @@ public class LaunchService : ILaunchService
         }
         var process = await launcher.InstallAndBuildProcessAsync(versionId, opt, ct);
         GameLog.Start(process, cfg.Name, session.AccessToken); // 轉向輸出並啟動（取代 process.Start()）
-        progress?.Report(("已啟動", 100));
+        progress?.Report((Loc.T("Common.075"), 100));
         return process.Id;
     }
 }

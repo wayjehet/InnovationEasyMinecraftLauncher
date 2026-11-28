@@ -15,12 +15,12 @@ public static class DownloadPolicy
 
     public static void Require(Uri u)
     {
-        if (!HostIn(u, Hosts)) throw new InvalidDataException($"下載網址不在允許的網域內（只允許 https 的 CurseForge／Modrinth／GitHub／GitLab）：{u.Host}");
+        if (!HostIn(u, Hosts)) throw new InvalidDataException(Loc.T("DownloadPolicy.001", u.Host));
     }
 
     public static void RequireMrpack(Uri u)
     {
-        if (!HostIn(u, MrpackHosts)) throw new InvalidDataException($"整合包的下載網域不符合 Modrinth 規格：{u.Host}");
+        if (!HostIn(u, MrpackHosts)) throw new InvalidDataException(Loc.T("DownloadPolicy.002", u.Host));
     }
 
     // 整合包 overrides 裡一律不安裝的可執行／腳本類型（.js 不在內：KubeJS 等模組的設定本來就是 .js）
@@ -33,8 +33,8 @@ public static class DownloadPolicy
     public static void ReportPack(string pack, IReadOnlyList<string> blocked, IReadOnlyList<string> jars)
     {
         if (blocked.Count > 0)
-            GameLog.Append($"⚠ 整合包「{pack}」含有可執行檔，已略過不安裝：{string.Join("、", blocked.Take(10))}{(blocked.Count > 10 ? "…" : "")}");
+            GameLog.Append(Loc.T("DownloadPolicy.003", pack, string.Join("、", blocked.Take(10)), (blocked.Count > 10 ? "…" : "")));
         if (jars.Count > 0)
-            GameLog.Append($"⚠ 整合包「{pack}」自帶 {jars.Count} 個不在下載清單內的 .jar（來源無法驗證，請確認整合包可信）：{string.Join("、", jars.Take(10))}{(jars.Count > 10 ? "…" : "")}");
+            GameLog.Append(Loc.T("DownloadPolicy.004", pack, jars.Count, string.Join("、", jars.Take(10)), (jars.Count > 10 ? "…" : "")));
     }
 }

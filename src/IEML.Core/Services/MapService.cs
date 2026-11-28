@@ -49,7 +49,7 @@ public class MapService
             var lv = zip.Entries
                 .Where(e => !N(e).StartsWith("__MACOSX/") && e.Name == "level.dat")
                 .OrderBy(e => N(e).Count(c => c == '/')).FirstOrDefault()
-                ?? throw new InvalidDataException("這不是 Minecraft 地圖（壓縮檔裡找不到 level.dat）。若是整合包請用 CurseForge 視窗的「匯入本機整合包」。");
+                ?? throw new InvalidDataException(Loc.T("MapService.001"));
             var prefix = N(lv)[..^"level.dat".Length];                 // "" 或 "地圖名/"
             var baseName = prefix.Length > 0 ? prefix.TrimEnd('/').Split('/').Last()
                          : (string.IsNullOrWhiteSpace(nameHint) ? System.IO.Path.GetFileNameWithoutExtension(zipPath) : nameHint);
@@ -68,10 +68,10 @@ public class MapService
                 {
                     ct.ThrowIfCancellationRequested();
                     var target = System.IO.Path.GetFullPath(System.IO.Path.Combine(dest, N(e)[prefix.Length..]));
-                    if (!target.StartsWith(destFull)) throw new InvalidDataException("壓縮檔含有不安全的路徑：" + e.FullName);
+                    if (!target.StartsWith(destFull)) throw new InvalidDataException(Loc.T("MapService.002") + e.FullName);
                     Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
                     e.ExtractToFile(target, true);
-                    progress?.Report(($"解壓縮 {name}", 100.0 * ++done / Math.Max(1, entries.Count)));
+                    progress?.Report((Loc.T("MapService.003", name), 100.0 * ++done / Math.Max(1, entries.Count)));
                 }
             }
             catch { try { if (Directory.Exists(dest)) Directory.Delete(dest, true); } catch { } throw; }   // 失敗不留半張地圖
@@ -85,7 +85,7 @@ public class MapService
             var src = folder;
             if (!File.Exists(System.IO.Path.Combine(src, "level.dat")))
                 src = Directory.EnumerateDirectories(folder).FirstOrDefault(d => File.Exists(System.IO.Path.Combine(d, "level.dat")))
-                      ?? throw new InvalidDataException("這個資料夾裡找不到 level.dat，不是 Minecraft 地圖。");
+                      ?? throw new InvalidDataException(Loc.T("MapService.004"));
             var saves = SavesDir(id); Directory.CreateDirectory(saves);
             var name = Unique(saves, Sanitize(System.IO.Path.GetFileName(src.TrimEnd('\\', '/'))));
             var dest = System.IO.Path.Combine(saves, name);
@@ -99,7 +99,7 @@ public class MapService
                     var target = System.IO.Path.Combine(dest, System.IO.Path.GetRelativePath(src, f));
                     Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
                     File.Copy(f, target, true);
-                    progress?.Report(($"複製 {name}", 100.0 * ++done / Math.Max(1, files.Count)));
+                    progress?.Report((Loc.T("MapService.005", name), 100.0 * ++done / Math.Max(1, files.Count)));
                 }
             }
             catch { try { if (Directory.Exists(dest)) Directory.Delete(dest, true); } catch { } throw; }
@@ -110,7 +110,7 @@ public class MapService
     public async Task<string> DownloadAndImportAsync(Guid id, string url, IProgress<(string Stage, double Percent)>? progress = null, CancellationToken ct = default)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http"))
-            throw new InvalidOperationException("請貼上 http(s) 開頭的網址");
+            throw new InvalidOperationException(Loc.T("MapService.006"));
         var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"ieml_map_{Guid.NewGuid():N}.zip");
         try
         {
@@ -118,7 +118,7 @@ public class MapService
             var hint = System.IO.Path.GetFileNameWithoutExtension(uri.AbsolutePath);
             return await ImportZipAsync(id, tmp, hint, progress, ct);
         }
-        catch (InvalidDataException) { throw new InvalidDataException("下載的檔案不是地圖 zip。很多網站（Planet Minecraft、Mediafire 等）的連結是網頁而不是檔案，請先用瀏覽器下載，再用「匯入 zip」。"); }
+        catch (InvalidDataException) { throw new InvalidDataException(Loc.T("MapService.007")); }
         finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
     }
 
@@ -136,7 +136,7 @@ public class MapService
         {
             await fs.WriteAsync(buf.AsMemory(0, n), ct);
             got += n;
-            progress?.Report(("下載地圖", total is > 0 ? 100.0 * got / total.Value : 0));
+            progress?.Report((Loc.T("MapService.008"), total is > 0 ? 100.0 * got / total.Value : 0));
         }
     }
 
@@ -164,7 +164,7 @@ public class MapService
     {
         foreach (var c in System.IO.Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
         name = name.Trim().TrimEnd('.');
-        return name.Length == 0 ? "地圖" : name;
+        return name.Length == 0 ? Loc.T("Common.035") : name;
     }
 
     static string Unique(string saves, string name)

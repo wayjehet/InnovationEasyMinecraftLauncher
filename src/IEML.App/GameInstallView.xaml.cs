@@ -48,18 +48,18 @@ public partial class GameInstallView : UserControl
         _installer = new GameInstaller(instances);
     }
 
-    static string LoaderText(LoaderType l) => l == LoaderType.Vanilla ? "原版" : l.ToString();
+    static string LoaderText(LoaderType l) => l == LoaderType.Vanilla ? Loc.T("Common.043") : l.ToString();
 
     // ---------- 步驟 1：版本清單 ----------
     async Task LoadVersionsAsync()
     {
-        ListStatus.Text = "載入版本清單中…";
+        ListStatus.Text = Loc.T("Common.044");
         try
         {
             _all = (await VersionService.ListDetailedAsync()).ToList();
             ApplyFilter();
         }
-        catch (Exception ex) { ListStatus.Text = "載入版本清單失敗：" + ex.Message; }
+        catch (Exception ex) { ListStatus.Text = Loc.T("GameInstallView.014") + ex.Message; }
     }
 
     void ApplyFilter()
@@ -72,10 +72,10 @@ public partial class GameInstallView : UserControl
         ChipApril.Opacity = _group == "april" ? 1 : .55;
         ChipOld.Opacity = _group == "old" ? 1 : .55;
         var offline = _all.Count > 0 && _all.All(v => v.Released is null);
-        ListStatus.Text = list.Count == 0 ? (_group == "april" && _all.Count > 0 && _all.All(v => v.Released is null) ? "離線時沒有愚人節版本的清單，連上網路後再試。" : "沒有符合的版本（試試換類型或清除搜尋）。")
-            : $"{list.Count} 個版本，點一個繼續。"
-              + (_group == "april" ? "愚人節版本是玩笑版本，通常不能搭配載入器或模組。" : "")
-              + (offline ? "（目前像是離線，只列出內建的常用版本。）" : "");
+        ListStatus.Text = list.Count == 0 ? (_group == "april" && _all.Count > 0 && _all.All(v => v.Released is null) ? Loc.T("GameInstallView.015") : Loc.T("GameInstallView.016"))
+            : Loc.T("GameInstallView.017", list.Count)
+              + (_group == "april" ? Loc.T("GameInstallView.018") : "")
+              + (offline ? Loc.T("GameInstallView.019") : "");
     }
 
     void Search_Changed(object sender, TextChangedEventArgs e) { if (IsLoaded) ApplyFilter(); }
@@ -96,7 +96,7 @@ public partial class GameInstallView : UserControl
     // ---------- 實例目錄 ----------
     void LoadRoots(string selectPath)
     {
-        var all = InstanceRoots.All;
+        var all = InstanceRoots.All.Where(r => !InstanceRoots.IsLegacy(r)).ToList();   // 傳統目錄不能建立新實例
         RootBox.ItemsSource = all;
         RootBox.SelectedItem = all.FirstOrDefault(r => string.Equals(r.Path, selectPath, StringComparison.OrdinalIgnoreCase)) ?? all[0];
     }
@@ -105,10 +105,10 @@ public partial class GameInstallView : UserControl
 
     void AddRoot_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "選擇（或新建）一個資料夾當作實例目錄" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Common.045") };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try { var r = InstanceRoots.Add(dlg.FolderName); LoadRoots(r.Path); }
-        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), ex.Message, "新增實例目錄"); }
+        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), ex.Message, Loc.T("Common.046")); }
     }
 
     // ---------- 步驟 2：設定並安裝 ----------
@@ -130,7 +130,7 @@ public partial class GameInstallView : UserControl
         UpdateSummary();
 
         // 並行查詢四種載入器在這個 Minecraft 版本有沒有可用版本；沒有的標灰
-        LoaderHint.Text = "正在檢查這個版本支援哪些載入器…";
+        LoaderHint.Text = Loc.T("GameInstallView.020");
         var token = ++_token;
         var results = await Task.WhenAll(Remote.Select(async l =>
         {
@@ -142,11 +142,11 @@ public partial class GameInstallView : UserControl
         {
             _loaderVersions[r.Loader] = r.Versions;
             _chips[r.Loader].IsEnabled = r.Versions.Count > 0;
-            _chips[r.Loader].ToolTip = r.Versions.Count > 0 ? null : $"{r.Loader} 沒有支援 Minecraft {v.Id} 的版本";
+            _chips[r.Loader].ToolTip = r.Versions.Count > 0 ? null : Loc.T("GameInstallView.021", r.Loader, v.Id);
         }
         var any = results.Any(r => r.Versions.Count > 0);
-        LoaderHint.Text = any ? "灰色的載入器＝這個 Minecraft 版本沒有可用的版本。"
-            : "這個版本沒有查到任何載入器（太舊／太新，或目前沒有網路）。可以先建立原版。";
+        LoaderHint.Text = any ? Loc.T("GameInstallView.022")
+            : Loc.T("GameInstallView.023");
     }
 
     void RefreshChips()
@@ -195,8 +195,8 @@ public partial class GameInstallView : UserControl
     void UpdateSummary()
     {
         if (_picked is null) return;
-        var lv = _loader == LoaderType.Vanilla ? "原版" : $"{_loader} {LoaderVersionBox.SelectedItem as string ?? "（沒有可用版本）"}";
-        SummaryText.Text = $"建立「{NameBox.Text.Trim()}」：Minecraft {_picked.Id} · {lv}\n會先下載遊戲檔案與載入器，完成後在主畫面按「啟動」即可。\n建立位置：{(RootBox.SelectedItem as InstanceRoot)?.Path ?? InstanceRoots.Active.Path}";
+        var lv = _loader == LoaderType.Vanilla ? Loc.T("Common.043") : $"{_loader} {LoaderVersionBox.SelectedItem as string ?? Loc.T("GameInstallView.033")}";
+        SummaryText.Text = Loc.T("GameInstallView.024", NameBox.Text.Trim(), _picked.Id, lv, (RootBox.SelectedItem as InstanceRoot)?.Path ?? InstanceRoots.Active.Path);
     }
 
     void ResetInstallUi()
@@ -230,12 +230,12 @@ public partial class GameInstallView : UserControl
     {
         if (_instances is null || _installer is null || _picked is null || _busy) return;
         var name = NameBox.Text.Trim();
-        if (name.Length == 0) { StageText.Text = "請輸入實例名稱。"; return; }
+        if (name.Length == 0) { StageText.Text = Loc.T("GameInstallView.025"); return; }
         string? loaderVersion = null;
         if (_loader != LoaderType.Vanilla)
         {
             loaderVersion = LoaderVersionBox.SelectedItem as string;
-            if (loaderVersion is null) { StageText.Text = "這個載入器沒有可用版本，請換一個載入器或版本。"; return; }
+            if (loaderVersion is null) { StageText.Text = Loc.T("GameInstallView.026"); return; }
         }
 
         SetBusy(true);
@@ -244,7 +244,7 @@ public partial class GameInstallView : UserControl
         try
         {
             name = Unique(name, (await _instances.ListAsync()).Select(i => i.Name));
-            StageText.Text = "建立實例…";
+            StageText.Text = Loc.T("GameInstallView.027");
             if (RootBox.SelectedItem is InstanceRoot chosen) InstanceRoots.SetActive(chosen.Path);   // 新實例建立在選的目錄
             created = await _instances.CreateAsync(new InstanceConfig { Name = name, McVersion = _picked.Id, Loader = _loader, LoaderVersion = loaderVersion });
             InstanceCreated?.Invoke();
@@ -255,19 +255,19 @@ public partial class GameInstallView : UserControl
             });
             await _installer.PrepareAsync(created.Id, progress, _cts.Token);
             InstallBar.Value = 100;
-            StageText.Text = $"完成：「{name}」已建立並安裝好。回到主畫面選它，按「啟動」即可。";
+            StageText.Text = Loc.T("GameInstallView.028", name);
             AgainButton.Visibility = Visibility.Visible;
         }
         catch (OperationCanceledException)
         {
-            StageText.Text = created is null ? "已取消。"
-                : $"已取消下載。實例「{created.Name}」已經建立，遊戲檔案會在第一次啟動時繼續下載。";
+            StageText.Text = created is null ? Loc.T("GameInstallView.029")
+                : Loc.T("GameInstallView.030", created.Name);
             AgainButton.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
-            StageText.Text = created is null ? "建立失敗：" + ex.Message
-                : $"實例「{created.Name}」已建立，但預先下載失敗（第一次啟動時會再試一次）：{ex.Message}";
+            StageText.Text = created is null ? Loc.T("GameInstallView.031") + ex.Message
+                : Loc.T("GameInstallView.032", created.Name, ex.Message);
             AgainButton.Visibility = Visibility.Visible;
         }
         finally

@@ -11,7 +11,7 @@ public static class AccountNames
 
     /// 回傳 null 表示合法，否則是錯誤訊息。
     public static string? Validate(string name) =>
-        Valid.IsMatch(name ?? "") ? null : "玩家名稱必須是 3～16 個英數字或底線";
+        Valid.IsMatch(name ?? "") ? null : Loc.T("AccountNames.001");
 
     public static string OfflineUuid(string name)
     {
@@ -26,10 +26,10 @@ public static class AccountNames
         var err = Validate(newName);
         if (err != null) throw new InvalidOperationException(err);
         var list = await JsonStore.ReadAsync(AppPaths.Accounts, () => new List<Account>());
-        var acc = list.FirstOrDefault(a => a.Id == id) ?? throw new InvalidOperationException("帳號不存在");
-        if (acc.Type != AccountType.Offline) throw new InvalidOperationException("正版帳號的名稱由 Microsoft 決定，不能改");
+        var acc = list.FirstOrDefault(a => a.Id == id) ?? throw new InvalidOperationException(Loc.T("Common.095"));
+        if (acc.Type != AccountType.Offline) throw new InvalidOperationException(Loc.T("AccountNames.002"));
         if (list.Any(a => a.Id != id && a.Type == AccountType.Offline && a.Name == newName))
-            throw new InvalidOperationException("已有同名的離線帳號");
+            throw new InvalidOperationException(Loc.T("Common.001"));
         acc.Name = newName; acc.Uuid = OfflineUuid(newName);
         await JsonStore.WriteAsync(AppPaths.Accounts, list);
     }

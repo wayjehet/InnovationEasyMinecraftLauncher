@@ -31,37 +31,37 @@ public sealed class SkinManager
 
     public static readonly (string Suffix, string Title)[] StateInfo =
     {
-        ("_hover", "滑過"), ("_pressed", "按下"), ("_disabled", "停用")
+        ("_hover", Loc.T("Skin.001")), ("_pressed", Loc.T("Skin.002")), ("_disabled", Loc.T("Skin.003"))
     };
 
     public static readonly SkinSlot[] Slots =
     {
-        new("background", "背景與標誌", "視窗背景", "建議 1960×1280，撐滿並裁掉多出的邊"),
-        new("logo", "背景與標誌", "左上角標誌", "高約 44，等比縮放"),
-        new("avatar_frame", "背景與標誌", "頭像外框", "約 64×64，疊在頭像上，中間要透明"),
+        new("background", Loc.T("Skin.004"), Loc.T("Common.089"), Loc.T("Skin.005")),
+        new("logo", Loc.T("Skin.004"), Loc.T("Skin.006"), Loc.T("Skin.007")),
+        new("avatar_frame", Loc.T("Skin.004"), Loc.T("Skin.008"), Loc.T("Skin.009")),
 
-        new("panel_main", "面板", "主畫面外框", "三欄底板（980×640），建議用九宮格"),
-        new("card", "面板", "快捷啟動卡片", "約 210×104"),
-        new("modal", "面板", "對話框", "確認、新增實例等小視窗的底板，建議九宮格"),
-        new("menu", "面板", "下拉／右鍵選單", "下拉清單與選單的底板"),
+        new("panel_main", Loc.T("Skin.010"), Loc.T("Skin.011"), Loc.T("Skin.012")),
+        new("card", Loc.T("Skin.010"), Loc.T("Skin.013"), Loc.T("Skin.014")),
+        new("modal", Loc.T("Skin.010"), Loc.T("Skin.015"), Loc.T("Skin.016")),
+        new("menu", Loc.T("Skin.010"), Loc.T("Skin.017"), Loc.T("Skin.018")),
 
-        new("btn_primary", "按鈕", "一般按鈕（全程式通用）", "文字由程式畫，圖上不要有字；可九宮格", States: true),
-        new("btn_ghost", "按鈕", "描邊按鈕（全程式通用）", "文字由程式畫，圖上不要有字；可九宮格", States: true),
-        new("btn_launch", "按鈕", "啟動鍵", "約 253×83，圖上要自己畫字", States: true, Baked: true),
-        new("btn_instance_settings", "按鈕", "實例設置", "約 126×93，圖上要自己畫字", States: true, Baked: true),
-        new("btn_instance_pick", "按鈕", "實例選擇", "約 126×93，圖上要自己畫字", States: true, Baked: true),
-        new("btn_settings", "按鈕", "右欄「設置」", "圖上要自己畫字與圖示", States: true, Baked: true),
-        new("btn_download", "按鈕", "右欄「下載」", "圖上要自己畫字與圖示", States: true, Baked: true),
-        new("btn_p2p", "按鈕", "右欄「P2P」", "圖上要自己畫字與圖示", States: true, Baked: true),
-        new("btn_more", "按鈕", "右欄「更多」", "圖上要自己畫字與圖示", States: true, Baked: true),
-        new("btn_music", "按鈕", "右欄「音樂」", "圖上要自己畫字與圖示", States: true, Baked: true),
+        new("btn_primary", Loc.T("Skin.019"), Loc.T("Skin.020"), Loc.T("Skin.021"), States: true),
+        new("btn_ghost", Loc.T("Skin.019"), Loc.T("Skin.022"), Loc.T("Skin.021"), States: true),
+        new("btn_launch", Loc.T("Skin.019"), Loc.T("Skin.023"), Loc.T("Skin.024"), States: true, Baked: true),
+        new("btn_instance_settings", Loc.T("Skin.019"), Loc.T("Common.072"), Loc.T("Skin.025"), States: true, Baked: true),
+        new("btn_instance_pick", Loc.T("Skin.019"), Loc.T("Common.073"), Loc.T("Skin.025"), States: true, Baked: true),
+        new("btn_settings", Loc.T("Skin.019"), Loc.T("Skin.026"), Loc.T("Skin.027"), States: true, Baked: true),
+        new("btn_download", Loc.T("Skin.019"), Loc.T("Skin.028"), Loc.T("Skin.027"), States: true, Baked: true),
+        new("btn_p2p", Loc.T("Skin.019"), Loc.T("Skin.029"), Loc.T("Skin.027"), States: true, Baked: true),
+        new("btn_more", Loc.T("Skin.019"), Loc.T("Skin.030"), Loc.T("Skin.027"), States: true, Baked: true),
+        new("btn_music", Loc.T("Skin.019"), Loc.T("Skin.031"), Loc.T("Skin.027"), States: true, Baked: true),
 
-        new("input", "輸入與控制項", "輸入框", "文字框、密碼框的底，可九宮格"),
-        new("dropdown", "輸入與控制項", "下拉選單（收合時）", "可九宮格"),
-        new("tab", "輸入與控制項", "分頁（未選）", "可九宮格"),
-        new("tab_selected", "輸入與控制項", "分頁（選中）", "可九宮格"),
-        new("progress_track", "輸入與控制項", "進度條軌道", "可九宮格"),
-        new("progress_fill", "輸入與控制項", "進度條填充", "有放圖時不顯示光澤動畫；可九宮格"),
+        new("input", Loc.T("Skin.032"), Loc.T("Skin.033"), Loc.T("Skin.034")),
+        new("dropdown", Loc.T("Skin.032"), Loc.T("Skin.035"), Loc.T("Skin.036")),
+        new("tab", Loc.T("Skin.032"), Loc.T("Skin.037"), Loc.T("Skin.036")),
+        new("tab_selected", Loc.T("Skin.032"), Loc.T("Skin.038"), Loc.T("Skin.036")),
+        new("progress_track", Loc.T("Skin.032"), Loc.T("Skin.039"), Loc.T("Skin.036")),
+        new("progress_fill", Loc.T("Skin.032"), Loc.T("Skin.040"), Loc.T("Skin.041")),
     };
 
     const long MaxFile = 20L * 1024 * 1024;
@@ -188,10 +188,10 @@ public sealed class SkinManager
     public void Import(string key, string sourcePath)
     {
         key = Normalize(key);
-        if (!IsKnown(key)) throw new ArgumentException("不認得的素材名稱：" + key);
+        if (!IsKnown(key)) throw new ArgumentException(Loc.T("Skin.042") + key);
         var fi = new FileInfo(sourcePath);
-        if (!fi.Exists) throw new FileNotFoundException("找不到檔案", sourcePath);
-        if (fi.Length > MaxFile) throw new InvalidDataException("圖片超過 20 MB。");
+        if (!fi.Exists) throw new FileNotFoundException(Loc.T("Common.090"), sourcePath);
+        if (fi.Length > MaxFile) throw new InvalidDataException(Loc.T("Skin.043"));
 
         var bi = new BitmapImage();
         bi.BeginInit();
@@ -199,7 +199,7 @@ public sealed class SkinManager
         bi.UriSource = new Uri(sourcePath);
         bi.EndInit();
         bi.Freeze();
-        if (bi.PixelWidth > 8192 || bi.PixelHeight > 8192) throw new InvalidDataException("圖片尺寸超過 8192 像素。");
+        if (bi.PixelWidth > 8192 || bi.PixelHeight > 8192) throw new InvalidDataException(Loc.T("Skin.044"));
 
         Directory.CreateDirectory(Dir);
         var dest = Path.Combine(Dir, key + ".png");
@@ -270,7 +270,7 @@ public sealed class SkinManager
                        && IsKnown(Path.GetFileNameWithoutExtension(e.Name));
             if (!json && !png) continue;
             total += e.Length;
-            if (total > 200L * 1024 * 1024) throw new InvalidDataException("素材包太大。");
+            if (total > 200L * 1024 * 1024) throw new InvalidDataException(Loc.T("Skin.045"));
             var dest = Path.Combine(Dir, json ? "skin.json" : e.Name);
             var tmp = dest + ".part";
             try { e.ExtractToFile(tmp, true); File.Move(tmp, dest, true); }

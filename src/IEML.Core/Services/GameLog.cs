@@ -50,10 +50,10 @@ public static class GameLog
         p.Exited += (_, _) =>
         {
             string code; try { code = p.ExitCode.ToString(); } catch { code = "?"; }
-            Append($"=== 遊戲已結束（結束碼 {code}）===");
+            Append(Loc.T("GameLog.001", code));
         };
 
-        Append($"=== 啟動 {instanceName}  {DateTime.Now:HH:mm:ss} ===");
+        Append(Loc.T("GameLog.002", instanceName, DateTime.Now.ToString("HH:mm:ss")));
         p.Start();
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();

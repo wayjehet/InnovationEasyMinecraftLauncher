@@ -43,8 +43,8 @@ public sealed class PluginSecretVault : ISecretVault
     public void Set(string pluginId, string name, string value)
     {
         value = (value ?? "").Trim();
-        if (value.Length > 4000) throw new ArgumentException("金鑰太長（上限 4000 字）");
-        if (value.Any(char.IsControl)) throw new ArgumentException("金鑰不能包含控制字元或換行");
+        if (value.Length > 4000) throw new ArgumentException(Loc.T("PluginSecrets.001"));
+        if (value.Any(char.IsControl)) throw new ArgumentException(Loc.T("PluginSecrets.002"));
         lock (_gate)
         {
             var d = Load();

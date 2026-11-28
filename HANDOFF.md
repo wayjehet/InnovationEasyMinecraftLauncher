@@ -723,3 +723,28 @@ Update 46 的回合制地城整個換掉（`RoguelikeGame.cs`、`RoguelikePage.c
   為防洗版：PluginRuntime.DialogQuota（同時 1 個、每分鐘 6 個）。
 - 非同步 callback 後自動重畫：PluginRuntime.PageInvalidated → PluginPageView（150 ms 合併；保留捲動位置、輸入框內容與游標）。
 - 實測重點：串流時畫面是否順、輸入框打字不被蓋掉、離開頁面後不再重畫、彈窗連點時的錯誤訊息。
+
+## 網頁版 Claude 追加：EasyTier 公共節點連不上（未編譯、未實測）
+- 原因：只寫死一個官方公共節點（tcp://public.easytier.cn:11010），官方文件也說它常因壓力大而延遲高／無法組網。
+- 修正（EasyTierService.cs＋RoomPage）：
+  - 內建多個節點（DefaultPeers：.cn、.top）＋使用者自訂節點（tools\easytier\peers.txt，RoomPage「節點（進階）」可編輯、測試）。
+  - 開房／加入前先對 TCP 節點做連線預檢（4 秒），挑可連的前 3 個以多個 `--peers` 傳給 easytier-core；全都測不通時仍會嘗試啟動並警告。
+  - 邀請碼格式擴充為「房號:密碼|節點」（舊格式「房號:密碼」仍可用）；朋友優先連房主實際使用的節點。
+  - 等候虛擬 IP 逾時時，錯誤訊息會附上各節點的檢測結果與建議。
+- 注意：.top 節點出自官方文件的另一處範例；若實測不通可從 DefaultPeers 移除。兩個節點是否同屬一個叢集沒有驗證，所以邀請碼才帶節點。
+- 待辦（使用者提出）：① XMCL 風格設定頁排版 ② 語言系統（i18n） ③ 支援傳統 .minecraft 目錄（versions/libraries/assets 在根目錄、無 GUID 子資料夾）。
+
+## 網頁版 Claude 追加：支援傳統 .minecraft 目錄（版本隔離）（未編譯、未實測）
+- 「新增目錄」選到有 `versions\` 的資料夾（例如 .minecraft）就視為傳統目錄：`versions\<名稱>\<名稱>.json` 的每個版本是一個實例。
+- 遊戲目錄 ＝ `versions\<名稱>\`（mods／saves／config 隔離）；libraries／assets／resources／runtime 用根目錄的（LegacyInstances.Apply 設給 CmlLib 的 MinecraftPath）。
+- 實例 Id ＝ MD5(根目錄＋版本名) 轉 Guid，穩定不變；IEML 設定存 `versions\<名稱>\ieml-instance.json`（記憶體、Java、帳號、伺服器、快速卡片…），不動原檔。
+- MC 版本／載入器由版本 json 辨識（inheritsFrom、libraries 的 fabric-loader／quilt-loader／neoforge／forge）；啟動時不再安裝載入器、GameInstaller 直接略過。
+- 限制：不能刪除傳統版本（避免誤刪存檔，請用檔案總管；可「移除目錄」）、不能把傳統目錄設為「新實例位置」（新增實例的目錄下拉也會排除它）、第一版不在傳統目錄安裝新版本。
+- 檔案：IEML.Core/Services/LegacyInstances.cs（新）；改 InstanceConfig（LegacyRoot／LegacyVersionId）、InstanceRoots（DirFor／RootOf／IsLegacy／SetActive）、InstanceService、LaunchService、GameInstaller、InstancePickerPanel、NewInstancePanel、GameInstallView。
+- 風險：`MinecraftPath.Versions` 是否可寫、natives 路徑是否隨 BasePath，是憑 CmlLib 4.x 記憶寫的，編譯或啟動失敗請以實際 API 為準。實測重點：加入 .minecraft → 挑一個 Fabric／Forge 版本啟動 → 確認 mods 吃到 versions\<名稱>\mods。
+
+## 網頁版 Claude 追加：陶瓦聯機頁滾輪滑不動（未實測）
+- 原因：MainViewModel 用 `ShowPage(..., scroll: true)` 已在外面包一層 ScrollViewer，而 TerracottaPage／RoomPage／LauncherSettingsPage 自己的 XAML 根元素又是 ScrollViewer。
+  內層 ScrollViewer 拿到無限高度所以不會捲動，但 WPF 的 ScrollViewer 一律把滾輪事件標成已處理，外層就永遠收不到。
+- 修正：這三個頁面的 ShowPage 改為不加 scroll（頁面自己捲）；TerracottaPage 的「房間成員」ListBox 另外把滾輪轉給外層。
+- 之後新增頁面的規則：頁面根元素若已是 ScrollViewer，ShowPage 就不要傳 scroll: true（二選一）。

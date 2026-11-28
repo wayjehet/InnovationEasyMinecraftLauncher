@@ -10,13 +10,13 @@ namespace IEML.App;
 /// 伺服器清單的一列（含即時狀態與是否為自動加入）。
 public class ServerRow : System.ComponentModel.INotifyPropertyChanged
 {
-    string _name = "", _status = "尚未查詢"; bool _auto;
+    string _name = "", _status = Loc.T("InstanceSettingsPage.018"); bool _auto;
     public string Name { get => _name; set { _name = value; Raise(nameof(Name)); } }
     public string Address { get; set; } = "";
     public string StatusText { get => _status; set { _status = value; Raise(nameof(StatusText)); } }
     public bool IsAutoJoin { get => _auto; set { _auto = value; Raise(nameof(IsAutoJoin)); Raise(nameof(Star)); Raise(nameof(AutoText)); } }
     public string Star => _auto ? "★ " : "";
-    public string AutoText => _auto ? "取消自動加入" : "設為自動加入";
+    public string AutoText => _auto ? Loc.T("InstanceSettingsPage.019") : Loc.T("InstanceSettingsPage.020");
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     void Raise(string n) => PropertyChanged?.Invoke(this, new(n));
 }
@@ -53,7 +53,7 @@ public partial class InstanceSettingsPage : UserControl
         LoaderBox.SelectedItem = cfg.Loader;   // 會觸發 LoaderBox_Changed → 載入版本清單
     }
 
-    const string AutoText = "自動（最新穩定版）";
+    static string AutoText => Loc.T("InstanceSettingsPage.021");
     readonly string _origMc;
     CancellationTokenSource? _cts;
     bool _initialLoad = true;
@@ -80,10 +80,10 @@ public partial class InstanceSettingsPage : UserControl
         if (loader == LoaderType.Vanilla)
         {
             LoaderVerBox.ItemsSource = null; LoaderVerBox.Text = ""; LoaderVerBox.IsEnabled = false;
-            LoaderHint.Text = "原版沒有載入器。"; return;
+            LoaderHint.Text = Loc.T("InstanceSettingsPage.022"); return;
         }
         LoaderVerBox.IsEnabled = true;
-        LoaderHint.Text = "載入版本清單中…";
+        LoaderHint.Text = Loc.T("Common.044");
         try
         {
             var list = await LoaderVersionService.ListAsync(loader, mc, ct);
@@ -93,8 +93,8 @@ public partial class InstanceSettingsPage : UserControl
             // 原本選的版本不屬於這個 MC 版本／載入器 → 退回自動
             LoaderVerBox.Text = keep == AutoText || list.Contains(keep) ? keep : AutoText;
             LoaderHint.Text = list.Count == 0
-                ? $"找不到 {mc} 可用的 {loader} 版本（可能不支援這個 Minecraft 版本）。"
-                : $"共 {list.Count} 個版本（穩定版在前）。可直接輸入版本號。";
+                ? Loc.T("InstanceSettingsPage.023", mc, loader)
+                : Loc.T("InstanceSettingsPage.024", list.Count);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -102,7 +102,7 @@ public partial class InstanceSettingsPage : UserControl
             if (ct.IsCancellationRequested) return;
             LoaderVerBox.ItemsSource = new[] { AutoText };
             LoaderVerBox.Text = keep;                       // 離線時保留原值，還是可以手打
-            LoaderHint.Text = "無法取得版本清單：" + ex.Message;
+            LoaderHint.Text = Loc.T("Common.053") + ex.Message;
         }
     }
 
@@ -110,7 +110,7 @@ public partial class InstanceSettingsPage : UserControl
     {
         if (Window.GetWindow(this) is not MainWindow mw) return;
         JavaPickerPanel? w = null;
-        if (!await mw.ShowModal("選擇 Java", close => w = new JavaPickerPanel(Config.McVersion, close), 620) || w is null) return;
+        if (!await mw.ShowModal(Loc.T("InstanceSettingsPage.025"), close => w = new JavaPickerPanel(Config.McVersion, close), 620) || w is null) return;
         Config.JavaPath = w.SelectedPath;
         JavaBox.Text = w.SelectedPath ?? "";
     }
@@ -137,7 +137,7 @@ public partial class InstanceSettingsPage : UserControl
         {
             var mods = System.IO.Path.Combine(InstanceRoots.DirFor(Config.Id), "mods");
             if (System.IO.Directory.Exists(mods) && System.IO.Directory.EnumerateFiles(mods, "*.jar").Any() &&
-                !await Dialogs.ConfirmAsync("更換載入器", $"從 {Config.Loader} 換成 {newLoader} 後，已安裝的模組多半無法使用，要繼續嗎？\n（模組檔案不會被刪除）", "繼續")) return;
+                !await Dialogs.ConfirmAsync(Loc.T("InstanceSettingsPage.026"), Loc.T("InstanceSettingsPage.027", Config.Loader, newLoader), Loc.T("InstanceSettingsPage.028"))) return;
         }
         // MC 版本改了、但選的載入器版本不在新清單內 → 清成自動（避免用到舊 MC 的載入器版本）
         if (Config.McVersion != _origMc && newVer != null && LoaderVerBox.Items.Count > 0 && !LoaderVerBox.Items.Contains(newVer)) newVer = null;
@@ -169,8 +169,8 @@ public partial class InstanceSettingsPage : UserControl
     void AddServer_Click(object s, RoutedEventArgs e)
     {
         var addr = SrvAddrBox.Text.Trim();
-        if (addr.Length == 0) { SrvHint.Text = "請先輸入伺服器位址。"; return; }
-        if (Servers.Any(r => string.Equals(r.Address, addr, StringComparison.OrdinalIgnoreCase))) { SrvHint.Text = "這個位址已經在清單裡。"; return; }
+        if (addr.Length == 0) { SrvHint.Text = Loc.T("InstanceSettingsPage.029"); return; }
+        if (Servers.Any(r => string.Equals(r.Address, addr, StringComparison.OrdinalIgnoreCase))) { SrvHint.Text = Loc.T("InstanceSettingsPage.030"); return; }
         var row = new ServerRow { Name = string.IsNullOrWhiteSpace(SrvNameBox.Text) ? addr : SrvNameBox.Text.Trim(), Address = addr };
         Servers.Add(row);
         SrvNameBox.Clear(); SrvAddrBox.Clear();
@@ -201,22 +201,22 @@ public partial class InstanceSettingsPage : UserControl
 
     void CopyServer_Click(object s, RoutedEventArgs e)
     {
-        if (((FrameworkElement)s).DataContext is ServerRow r) { try { Clipboard.SetText(r.Address); SrvHint.Text = "已複製：" + r.Address; } catch { } }
+        if (((FrameworkElement)s).DataContext is ServerRow r) { try { Clipboard.SetText(r.Address); SrvHint.Text = Loc.T("InstanceSettingsPage.031") + r.Address; } catch { } }
     }
 
     void PingAll_Click(object s, RoutedEventArgs e) => _ = Task.WhenAll(Servers.ToList().Select(PingRowAsync));
 
     async Task PingRowAsync(ServerRow r)
     {
-        r.StatusText = "查詢中…";
+        r.StatusText = Loc.T("Common.054");
         try
         {
             var st = await _ping.PingAsync(r.Address);
             r.StatusText = st.Online
-                ? $"● 在線 {st.Players}/{st.MaxPlayers}　{st.LatencyMs}ms　{st.Version}　{st.Motd.Replace('\n', ' ')}"
-                : "○ 離線或無法連線";
+                ? Loc.T("InstanceSettingsPage.032", st.Players, st.MaxPlayers, st.LatencyMs, st.Version, st.Motd.Replace('\n', ' '))
+                : Loc.T("InstanceSettingsPage.033");
         }
-        catch (Exception ex) { r.StatusText = "查詢失敗：" + ex.Message; }
+        catch (Exception ex) { r.StatusText = Loc.T("Common.055") + ex.Message; }
     }
 
     bool _pinged;

@@ -15,6 +15,7 @@ public partial class RoomPage : UserControl
         _svc = svc;
         _svc.StatusChanged += OnStatus;
         Unloaded += (_, _) => _svc.StatusChanged -= OnStatus;
+        PeersBox.Text = string.Join(Environment.NewLine, _svc.LoadCustomPeers());
         Refresh();
     }
 
@@ -36,7 +37,7 @@ public partial class RoomPage : UserControl
     {
         _busy = true; Refresh();
         try { await _svc.StartAsync(room); }
-        catch (Exception ex) { StatusText.Text = "錯誤：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.071") + ex.Message; }
         finally { _busy = false; Refresh(); }
     }
 
@@ -46,10 +47,26 @@ public partial class RoomPage : UserControl
     {
         if (!EasyTierService.TryParseInviteCode(JoinBox.Text, out var room))
         {
-            StatusText.Text = "邀請碼格式不正確，應為「房號:密碼」。";
+            StatusText.Text = Loc.T("RoomPage.013");
             return;
         }
         await RunAsync(room);
+    }
+
+    string SavePeers()
+    {
+        var (saved, ignored) = _svc.SaveCustomPeers(PeersBox.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        return Loc.T("RoomPage.014", saved) + (ignored > 0 ? Loc.T("RoomPage.015", ignored) : "") + "。";
+    }
+
+    void SavePeers_Click(object s, RoutedEventArgs e) => PeerResult.Text = SavePeers();
+
+    async void TestPeers_Click(object s, RoutedEventArgs e)
+    {
+        var saved = SavePeers();
+        PeerResult.Text = saved + Loc.T("RoomPage.016");
+        try { PeerResult.Text = saved + "\n" + await _svc.TestPeersAsync(); }
+        catch (Exception ex) { PeerResult.Text = saved + Loc.T("RoomPage.017") + ex.Message; }
     }
 
     async void Stop_Click(object s, RoutedEventArgs e)
@@ -69,7 +86,7 @@ public partial class RoomPage : UserControl
             _ => ""
         };
         if (string.IsNullOrEmpty(text)) return;
-        try { Clipboard.SetText(text); StatusText.Text = "已複製"; }
-        catch (Exception ex) { StatusText.Text = "複製失敗：" + ex.Message; }
+        try { Clipboard.SetText(text); StatusText.Text = Loc.T("Common.058"); }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.059") + ex.Message; }
     }
 }

@@ -35,31 +35,31 @@ public partial class AccountPage : UserControl
         var err = AccountNames.Validate(name);
         if (err != null) { StatusText.Text = err; return; }
         var existing = (await _svc.ListAsync()).Any(a => a.Type == AccountType.Offline && a.Name == name);
-        if (existing) { StatusText.Text = "已有同名的離線帳號"; return; }
-        try { await _svc.AddOfflineAsync(name); StatusText.Text = $"已新增離線帳號：{name}"; await ReloadAsync(); }
-        catch (Exception ex) { StatusText.Text = "新增失敗：" + ex.Message; }
+        if (existing) { StatusText.Text = Loc.T("Common.001"); return; }
+        try { await _svc.AddOfflineAsync(name); StatusText.Text = Loc.T("AccountPage.006", name); await ReloadAsync(); }
+        catch (Exception ex) { StatusText.Text = Loc.T("AccountPage.007") + ex.Message; }
     }
 
     async void AddMs_Click(object s, RoutedEventArgs e)
     {
-        StatusText.Text = "請在彈出的視窗登入 Microsoft 帳號…";
-        try { var a = await _svc.AddMicrosoftAsync(); StatusText.Text = $"已新增正版帳號：{a.Name}"; await ReloadAsync(); }
-        catch (Exception ex) { StatusText.Text = "登入失敗：" + ex.Message; }
+        StatusText.Text = Loc.T("Common.002");
+        try { var a = await _svc.AddMicrosoftAsync(); StatusText.Text = Loc.T("Common.003", a.Name); await ReloadAsync(); }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.004") + ex.Message; }
     }
 
     async void Rename_Click(object s, RoutedEventArgs e)
     {
-        if (Selected is null) { StatusText.Text = "請先選一個帳號"; return; }
-        try { await AccountNames.RenameOfflineAsync(Selected.Id, NameBox.Text.Trim()); StatusText.Text = "已重新命名"; await ReloadAsync(); }
+        if (Selected is null) { StatusText.Text = Loc.T("AccountPage.008"); return; }
+        try { await AccountNames.RenameOfflineAsync(Selected.Id, NameBox.Text.Trim()); StatusText.Text = Loc.T("AccountPage.009"); await ReloadAsync(); }
         catch (Exception ex) { StatusText.Text = ex.Message; }
     }
 
     async void Delete_Click(object s, RoutedEventArgs e)
     {
-        if (Selected is null) { StatusText.Text = "請先選一個帳號"; return; }
-        if (!await Dialogs.ConfirmAsync("刪除帳號", $"確定刪除帳號「{Selected.Name}」？", "刪除")) return;
+        if (Selected is null) { StatusText.Text = Loc.T("AccountPage.008"); return; }
+        if (!await Dialogs.ConfirmAsync(Loc.T("Common.005"), Loc.T("Common.006", Selected.Name), Loc.T("Common.007"))) return;
         if (Selected is null) return;
-        try { await _svc.RemoveAsync(Selected.Id); StatusText.Text = "已刪除"; await ReloadAsync(); }
-        catch (Exception ex) { StatusText.Text = "刪除失敗：" + ex.Message; }
+        try { await _svc.RemoveAsync(Selected.Id); StatusText.Text = Loc.T("AccountPage.010"); await ReloadAsync(); }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.008") + ex.Message; }
     }
 }

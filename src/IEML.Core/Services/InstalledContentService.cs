@@ -46,20 +46,20 @@ public static class InstalledContentService
         var name = Path.GetFileName(srcPath);
         try
         {
-            if (kind == ContentKind.Modpack) return new(false, "整合包請用「搜尋與安裝」或匯入 .mrpack");
-            if (Directory.Exists(srcPath)) return new(false, $"{name}：不支援資料夾，請拖 .zip／.jar 檔");
-            if (!File.Exists(srcPath)) return new(false, $"{name}：找不到檔案");
+            if (kind == ContentKind.Modpack) return new(false, Loc.T("InstalledContentService.001"));
+            if (Directory.Exists(srcPath)) return new(false, Loc.T("InstalledContentService.002", name));
+            if (!File.Exists(srcPath)) return new(false, Loc.T("InstalledContentService.003", name));
             var ext = Path.GetExtension(name).ToLowerInvariant();
             if (kind == ContentKind.Mod ? ext != ".jar" : ext != ".zip")
-                return new(false, $"{name}：{(kind == ContentKind.Mod ? "模組要是 .jar" : "資源包／光影要是 .zip")}");
+                return new(false, $"{name}：{(kind == ContentKind.Mod ? Loc.T("InstalledContentService.008") : Loc.T("InstalledContentService.009"))}");
 
             using (var z = ZipFile.OpenRead(srcPath))
             {
                 bool Has(Func<string, bool> p) => z.Entries.Any(e => p(e.FullName.Replace('\\', '/')));
                 if (kind == ContentKind.ResourcePack && !Has(n => n.Equals("pack.mcmeta", StringComparison.OrdinalIgnoreCase)))
-                    return new(false, $"{name}：zip 根目錄沒有 pack.mcmeta，遊戲讀不到。常見原因是多包了一層資料夾，請解開後把裡面的內容重新壓縮。");
+                    return new(false, Loc.T("InstalledContentService.004", name));
                 if (kind == ContentKind.Shader && !Has(n => n.StartsWith("shaders/", StringComparison.OrdinalIgnoreCase)))
-                    return new(false, $"{name}：zip 根目錄沒有 shaders 資料夾，不像光影包（多包一層資料夾也會讀不到）。");
+                    return new(false, Loc.T("InstalledContentService.005", name));
             }
 
             var dir = Path.Combine(instanceDir, FolderFor(kind));
@@ -70,9 +70,9 @@ public static class InstalledContentService
             var part = dest + ".part";
             File.Copy(srcPath, part, true);
             File.Move(part, dest);
-            return new(true, $"已加入：{Path.GetFileName(dest)}");
+            return new(true, Loc.T("InstalledContentService.006", Path.GetFileName(dest)));
         }
-        catch (InvalidDataException) { return new(false, $"{name}：不是有效的 zip／jar 檔（可能下載不完整）"); }
+        catch (InvalidDataException) { return new(false, Loc.T("InstalledContentService.007", name)); }
         catch (Exception ex) { return new(false, $"{name}：{ex.Message}"); }
     }
 

@@ -28,9 +28,9 @@ public partial class PublicServerPage : UserControl
         var line = $"{s.Name}  —  {s.Address}";
         if (s.Version is not null) line += $"  [{s.Version}]";
         if (live is not null)
-            line += live.Online ? $"  ● 即時 {live.Players}/{live.MaxPlayers}  {live.LatencyMs}ms" : "  ○ 即時：離線或無法連線";
+            line += live.Online ? Loc.T("PublicServerPage.008", live.Players, live.MaxPlayers, live.LatencyMs) : Loc.T("PublicServerPage.009");
         else if (s.Players is not null)
-            line += $"  ({s.Players}{(s.MaxPlayers is null ? "" : "/" + s.MaxPlayers)} 人)";
+            line += Loc.T("PublicServerPage.010", s.Players, (s.MaxPlayers is null ? "" : "/" + s.MaxPlayers));
         return line;
     }
 
@@ -45,17 +45,17 @@ public partial class PublicServerPage : UserControl
     async Task LoadAsync()
     {
         SearchBtn.IsEnabled = PrevBtn.IsEnabled = NextBtn.IsEnabled = false;
-        StatusText.Text = "查詢中…";
+        StatusText.Text = Loc.T("Common.054");
         try
         {
             var r = await _svc.SearchAsync(_keyword, _page);
             _items.Clear(); _items.AddRange(r); _live.Clear();
             Rebuild();
-            PageText.Text = _svc.LastTotalPages > 0 ? $"第 {_page} / {Math.Min(_svc.LastTotalPages, 100)} 頁" : $"第 {_page} 頁";
-            StatusText.Text = r.Count == 0 ? "沒有符合的伺服器。" : $"本頁 {r.Count} 筆" + (_svc.LastTotal > 0 ? $"（共 {_svc.LastTotal} 筆）" : "") + "。資料為站方快取，可用「即時查詢」確認。";
+            PageText.Text = _svc.LastTotalPages > 0 ? Loc.T("PublicServerPage.011", _page, Math.Min(_svc.LastTotalPages, 100)) : Loc.T("PublicServerPage.012", _page);
+            StatusText.Text = r.Count == 0 ? Loc.T("PublicServerPage.013") : Loc.T("PublicServerPage.014", r.Count) + (_svc.LastTotal > 0 ? Loc.T("PublicServerPage.015", _svc.LastTotal) : "") + Loc.T("PublicServerPage.016");
             NextBtn.IsEnabled = _svc.LastTotalPages > 0 ? _page < Math.Min(_svc.LastTotalPages, 100) : r.Count >= 25 && _page < 100;
         }
-        catch (Exception ex) { StatusText.Text = "錯誤：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.071") + ex.Message; }
         finally { SearchBtn.IsEnabled = true; PrevBtn.IsEnabled = _page > 1; }
     }
 
@@ -69,25 +69,25 @@ public partial class PublicServerPage : UserControl
     async void Live_Click(object s, RoutedEventArgs e)
     {
         var sv = Selected;
-        if (sv is null) { StatusText.Text = "請先選一個伺服器。"; return; }
-        StatusText.Text = $"即時查詢 {sv.Address}…";
-        try { _live[sv.Address] = await _ping.PingAsync(sv.Address); Rebuild(); StatusText.Text = "完成。"; }
-        catch (Exception ex) { StatusText.Text = "錯誤：" + ex.Message; }
+        if (sv is null) { StatusText.Text = Loc.T("PublicServerPage.017"); return; }
+        StatusText.Text = Loc.T("PublicServerPage.018", sv.Address);
+        try { _live[sv.Address] = await _ping.PingAsync(sv.Address); Rebuild(); StatusText.Text = Loc.T("PublicServerPage.019"); }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.071") + ex.Message; }
     }
 
     async void Fav_Click(object s, RoutedEventArgs e)
     {
         var sv = Selected;
-        if (sv is null) { StatusText.Text = "請先選一個伺服器。"; return; }
-        try { await _ping.SaveFavoriteAsync(sv.Address); StatusText.Text = $"已加入收藏：{sv.Address}"; }
-        catch (Exception ex) { StatusText.Text = "錯誤：" + ex.Message; }
+        if (sv is null) { StatusText.Text = Loc.T("PublicServerPage.017"); return; }
+        try { await _ping.SaveFavoriteAsync(sv.Address); StatusText.Text = Loc.T("PublicServerPage.020", sv.Address); }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.071") + ex.Message; }
     }
 
     void Copy_Click(object s, RoutedEventArgs e)
     {
         var sv = Selected;
-        if (sv is null) { StatusText.Text = "請先選一個伺服器。"; return; }
-        try { Clipboard.SetText(sv.Address); StatusText.Text = "已複製位址"; }
-        catch (Exception ex) { StatusText.Text = "複製失敗：" + ex.Message; }
+        if (sv is null) { StatusText.Text = Loc.T("PublicServerPage.017"); return; }
+        try { Clipboard.SetText(sv.Address); StatusText.Text = Loc.T("PublicServerPage.021"); }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.059") + ex.Message; }
     }
 }

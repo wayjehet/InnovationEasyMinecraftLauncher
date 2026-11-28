@@ -62,7 +62,7 @@ public static class UpdateService
                 if (a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String) digest = d.GetString();
             }
         }
-        if (zipName is null || zipUrl is null) throw new InvalidOperationException($"新版本 {tag} 沒有可下載的 zip 檔");
+        if (zipName is null || zipUrl is null) throw new InvalidOperationException(Loc.T("UpdateService.001", tag));
         string? sha = digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
         return new UpdateRelease(tag, r.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "", Path.GetFileName(zipName), zipUrl, sha,
             urls.GetValueOrDefault(zipName + ".sha256"), urls.GetValueOrDefault(zipName + ".sig"), r.GetProperty("html_url").GetString() ?? "");
@@ -84,31 +84,31 @@ public static class UpdateService
             var want = u.Sha256;
             if (want is null && u.Sha256Url is not null)
                 want = (await FetchStringAsync(u.Sha256Url, ct)).Trim().Split(' ', '\t', '\r', '\n')[0].ToLowerInvariant();
-            if (want is null && !SignatureEnabled) throw new InvalidDataException("新版本沒有可驗證的 SHA-256，已拒絕更新。");
+            if (want is null && !SignatureEnabled) throw new InvalidDataException(Loc.T("UpdateService.002"));
             if (want is not null)
             {
                 string got;
                 await using (var fs = File.OpenRead(zipPath)) got = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct)).ToLowerInvariant();
-                if (got != want) throw new InvalidDataException("更新檔的 SHA-256 不符，已刪除，請稍後再試。");
+                if (got != want) throw new InvalidDataException(Loc.T("UpdateService.003"));
             }
 
             // 2) 簽章（有設定公鑰才啟用）
             if (SignatureEnabled)
             {
-                if (u.SigUrl is null) throw new InvalidDataException("新版本沒有簽章，已拒絕更新。");
+                if (u.SigUrl is null) throw new InvalidDataException(Loc.T("UpdateService.004"));
                 var sig = await FetchBytesAsync(u.SigUrl, ct);
                 using var ecdsa = ECDsa.Create();
                 ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(PublicKeyBase64), out _);
                 await using var fs = File.OpenRead(zipPath);
                 if (!ecdsa.VerifyData(fs, sig, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
-                    throw new InvalidDataException("更新檔簽章驗證失敗，已拒絕更新。");
+                    throw new InvalidDataException(Loc.T("UpdateService.005"));
             }
 
             // 3) 解壓（防 Zip Slip）
             var outDir = Path.Combine(dir, "files");
             ExtractSafe(zipPath, outDir);
             if (!File.Exists(Path.Combine(outDir, "InnovationEasyMinecraftLauncher.exe")))
-                throw new InvalidDataException("更新檔裡找不到 InnovationEasyMinecraftLauncher.exe");
+                throw new InvalidDataException(Loc.T("UpdateService.006"));
             return outDir;
         }
         catch { try { Directory.Delete(dir, true); } catch { } throw; }
@@ -123,7 +123,7 @@ public static class UpdateService
         {
             if (e.FullName.EndsWith('/') || e.FullName.EndsWith('\\')) continue;
             var target = Path.GetFullPath(Path.Combine(outDir, e.FullName.Replace('\\', '/')));
-            if (!target.StartsWith(root)) throw new InvalidDataException("更新檔含有不安全的路徑：" + e.FullName);
+            if (!target.StartsWith(root)) throw new InvalidDataException(Loc.T("UpdateService.007") + e.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             e.ExtractToFile(target, true);
         }
@@ -164,7 +164,7 @@ public static class UpdateService
     /// 啟動一個背景 PowerShell：等啟動器關閉 → 備份舊 exe → 複製新檔 → 失敗就還原 → 重新啟動。呼叫後請立刻關閉啟動器。
     public static void ApplyAndRestart(string newFilesDir)
     {
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("找不到目前執行檔的位置");
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException(Loc.T("UpdateService.008"));
         var dst = Path.GetDirectoryName(exe)!;
         var script = Path.Combine(Path.GetDirectoryName(newFilesDir)!, "apply-update.ps1");
         File.WriteAllText(script, ApplyScript, new UTF8Encoding(true));

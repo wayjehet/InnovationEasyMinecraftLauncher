@@ -11,6 +11,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ApplyLayout(LoadLayoutPref());                  // 新版（XMCL 風格）或舊版三欄
+        Loc.LanguageChanged += UpdateLayoutBtn;
         var mainVm = new MainViewModel();
         DataContext = mainVm;
         Loaded += async (_, _) => { UpdateService.CleanupOld(); try { await mainVm.AutoCheckUpdateAsync(); } catch { } };   // 啟動時背景檢查更新
@@ -30,8 +32,8 @@ public partial class MainWindow : Window
     void ToastForStatus(string s)
     {
         if (string.IsNullOrEmpty(s)) return;
-        bool err = s.StartsWith("錯誤") || s.Contains("失敗");
-        bool ok = s.StartsWith("已啟動") || s.StartsWith("已新增") || s.StartsWith("目前已是最新");
+        bool err = s.StartsWith(Loc.T("MainWindow.012")) || s.Contains(Loc.T("MainWindow.013"));
+        bool ok = s.StartsWith(Loc.T("Common.075")) || s.StartsWith(Loc.T("MainWindow.014")) || s.StartsWith(Loc.T("MainWindow.015"));
         if (err || ok) ShowToast(s, err);
     }
 
@@ -80,6 +82,95 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
+    // ---------- 新版／舊版介面切換 ----------
+    // 兩種版面共用同一批控制項：切換時把各個「群組」搬到另一套版面的空位裡，所以功能和綁定都不用重複。
+    bool _classic;
+    static string LayoutPrefPath => Path.Combine(AppPaths.Root, "layout.txt");
+
+    static bool LoadLayoutPref()
+    {
+        try { return File.Exists(LayoutPrefPath) && File.ReadAllText(LayoutPrefPath).Trim() == "classic"; } catch { return false; }
+    }
+
+    static void Detach(FrameworkElement e)
+    {
+        switch (e.Parent)
+        {
+            case Decorator d: d.Child = null; break;
+            case Panel p: p.Children.Remove(e); break;
+            case ContentControl c: c.Content = null; break;
+        }
+    }
+
+    void ApplyLayout(bool classic, bool save = false)
+    {
+        _classic = classic;
+        foreach (var g in new FrameworkElement[] { GBrand, GAvatar, GInstInfo, GAccount, GStatus, GLaunch, GInstBtns, GNav, GMusic, GCards })
+            Detach(g);
+        if (classic)
+        {
+            HBrandC.Child = GBrand; HAvatarC.Child = GAvatar; HInstInfoC.Child = GInstInfo; HAccountC.Child = GAccount;
+            HStatusC.Child = GStatus; HLaunchC.Child = GLaunch; HInstBtnsC.Child = GInstBtns;
+            HNavC.Child = GNav; HMusicC.Child = GMusic; HCardsC.Child = GCards;
+        }
+        else
+        {
+            HBrandN.Child = GBrand; HAvatarN.Child = GAvatar; HInstInfoN.Child = GInstInfo; HAccountN.Child = GAccount;
+            HStatusN.Child = GStatus; HLaunchN.Child = GLaunch; HInstBtnsN.Child = GInstBtns;
+            HNavN.Child = GNav; HMusicN.Child = GMusic; HCardsN.Child = GCards;
+        }
+        // 新版是固定寬度的橫列；舊版在左欄裡要撐滿寬度
+        GAccount.Width = classic ? double.NaN : 200;
+        GLaunch.Width = classic ? double.NaN : 260;
+        GInstBtns.Width = classic ? double.NaN : 180;
+        GInstBtns.Height = classic ? 40 : 36;
+        Logo.HorizontalAlignment = LogoText.HorizontalAlignment = classic ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+
+        ShellNew.Visibility = classic ? Visibility.Collapsed : Visibility.Visible;
+        ShellClassic.Visibility = classic ? Visibility.Visible : Visibility.Collapsed;
+
+        // 疊層（對話框／提示條／功能頁）的欄位跟著版面走
+        OverlayGrid.ColumnDefinitions.Clear();
+        if (classic)
+        {
+            OverlayGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(311, GridUnitType.Star), MinWidth = 240 });
+            OverlayGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(551, GridUnitType.Star) });
+            OverlayGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(117, GridUnitType.Star), MinWidth = 96 });
+        }
+        else
+        {
+            OverlayGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            OverlayGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+        Grid.SetColumn(StageOverlay, classic ? 0 : 1);
+        Grid.SetColumnSpan(StageOverlay, classic ? 2 : 1);
+        Grid.SetColumnSpan(ModalLayer, classic ? 3 : 2);
+        Grid.SetColumnSpan(ToastHost, classic ? 3 : 2);
+
+        UpdateLayoutBtn();
+        if (save) { try { File.WriteAllText(LayoutPrefPath, classic ? "classic" : "xmcl"); } catch { } }
+    }
+
+    /// 按鈕上寫的是「按下去會變成哪一版」。
+    void UpdateLayoutBtn() => LayoutBtn.Content = Loc.T(_classic ? "MainWindow.045" : "MainWindow.044");
+
+    void Layout_Click(object sender, RoutedEventArgs e) => ApplyLayout(!_classic, save: true);
+
+    // ---------- 自繪標題列（系統標題列已隱藏）----------
+    void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Max_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        var max = WindowState == WindowState.Maximized;
+        MaxGlyph.Text = max ? "\uE923" : "\uE922";   // 還原 / 最大化 圖示
+        // 無邊框視窗最大化時，邊緣會超出螢幕一圈；補上同樣大小的內距讓內容不被切到
+        Padding = max ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
+    }
+
     /// 右欄「下載」「更多」：按下去彈出選單（選單項目的指令綁定到 MainViewModel）
     void OpenMenu_Click(object sender, RoutedEventArgs e)
     {
@@ -113,7 +204,7 @@ public partial class MainWindow : Window
         };
         var servers = Vm.SelectedInstance?.Servers ?? new();
         if (servers.Count == 0)
-            menu.Items.Add(new MenuItem { Header = "這個實例還沒有伺服器（實例設置 → 伺服器 新增）", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = Loc.T("MainWindow.016"), IsEnabled = false });
         foreach (var s in servers)
         {
             var addr = s.Address;
@@ -170,7 +261,7 @@ public partial class MainWindow : Window
         _settingsTcs?.TrySetResult((false, null));
         var tcs = _settingsTcs = new TaskCompletionSource<(bool Saved, string? Server)>();
         _navKey = null;
-        ShowStage("實例設置 · " + inst.Name, "基本、模組、光影、資源包與快捷卡片");
+        ShowStage(Loc.T("MainWindow.017") + inst.Name, Loc.T("MainWindow.018"));
         StageScroll.Visibility = Visibility.Collapsed;
         StageHost.Visibility = Visibility.Visible;
         InstanceSettingsPage? page = null;
@@ -224,6 +315,14 @@ public partial class MainWindow : Window
         }
         _navKey = key;
         return false;
+    }
+
+    /// 側邊欄「首頁」：關掉功能覆層，回到卡片首頁（清掉多層頁面的返回堆疊）。
+    void Home_Click(object sender, RoutedEventArgs e)
+    {
+        if (StageOverlay.Visibility != Visibility.Visible) return;
+        _pageStack.Clear();
+        StageBack_Click(sender, e);
     }
 
     void StageBack_Click(object sender, RoutedEventArgs e)
@@ -293,15 +392,15 @@ public partial class MainWindow : Window
     void SettingsStage_Click(object sender, RoutedEventArgs e)
     {
         if (ToggleNav("settings")) return;
-        ShowStage("設置", "配色、帳號、素材與啟動器資訊");
+        ShowStage(Loc.T("MainWindow.005"), Loc.T("MainWindow.019"));
         StageActions.Children.Clear();
         StageActions.ItemWidth = double.NaN;
         StageActions.ItemHeight = double.NaN;
 
         var panel = new StackPanel { Margin = new Thickness(4) };
-        panel.Children.Add(new TextBlock { Text = "主題配色", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) });
+        panel.Children.Add(new TextBlock { Text = Loc.T("MainWindow.020"), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) });
         var editor = new ThemeEditor(_theme, () => ApplyTheme());
-        panel.Children.Add(Dyn(new TextBlock { Text = "強調色預設", Margin = new Thickness(0,0,0,6) }, TextBlock.ForegroundProperty, "MutedBrush"));
+        panel.Children.Add(Dyn(new TextBlock { Text = Loc.T("MainWindow.021"), Margin = new Thickness(0,0,0,6) }, TextBlock.ForegroundProperty, "MutedBrush"));
         var swatches = new WrapPanel { Margin = new Thickness(0,0,0,12) };
         foreach (var c in new[] { "#00FFFF", "#7CFF6B", "#FFB020", "#FF5C8A", "#8B7CFF", "#FFFFFF" })
         {
@@ -319,19 +418,19 @@ public partial class MainWindow : Window
             swatches.Children.Add(swatch);
         }
         panel.Children.Add(swatches);
-        panel.Children.Add(Dyn(new TextBlock { Text = "點一個部分展開，用 R、G、B 拉條調整；拖動時即時套用並自動儲存。", FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,8) }, TextBlock.ForegroundProperty, "MutedBrush"));
+        panel.Children.Add(Dyn(new TextBlock { Text = Loc.T("MainWindow.022"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,8) }, TextBlock.ForegroundProperty, "MutedBrush"));
         panel.Children.Add(editor);
 
-        panel.Children.Add(new TextBlock { Text = "自訂圖片（素材）", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,20,0,8) });
+        panel.Children.Add(new TextBlock { Text = Loc.T("MainWindow.023"), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,20,0,8) });
         panel.Children.Add(new SkinEditor());
 
         var actions = new WrapPanel { Margin = new Thickness(0,8,0,0) };
-        actions.Children.Add(new Button { Content = "帳號管理", Command = Vm.OpenAccountsCommand, Height = 36, Padding = new Thickness(12,4,12,4), Margin = new Thickness(0,0,8,8) });
-        var resetButton = new Button { Content = "恢復預設配色", Height = 36, Padding = new Thickness(12,4,12,4) };
+        actions.Children.Add(new Button { Content = Loc.T("Common.063"), Command = Vm.OpenAccountsCommand, Height = 36, Padding = new Thickness(12,4,12,4), Margin = new Thickness(0,0,8,8) });
+        var resetButton = new Button { Content = Loc.T("MainWindow.024"), Height = 36, Padding = new Thickness(12,4,12,4) };
         resetButton.Click += (_, _) => { _theme.CopyFrom(new ThemeSettings()); editor.Refresh(); ApplyTheme(); };
         actions.Children.Add(resetButton);
         panel.Children.Add(actions);
-        panel.Children.Add(Dyn(new TextBlock { Text = $"版本：{AppInfo.Version}\n專案：{AppInfo.Repo}", Margin = new Thickness(0,12,0,0), TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, "MutedBrush"));
+        panel.Children.Add(Dyn(new TextBlock { Text = Loc.T("MainWindow.025", AppInfo.Version, AppInfo.Repo), Margin = new Thickness(0,12,0,0), TextWrapping = TextWrapping.Wrap }, TextBlock.ForegroundProperty, "MutedBrush"));
 
         StageActions.Children.Add(panel);
         StageOverlay.Visibility = Visibility.Visible;
@@ -343,7 +442,7 @@ public partial class MainWindow : Window
     void DownloadStage_Click(object sender, RoutedEventArgs e)
     {
         if (ToggleNav("download")) return;
-        ShowStage("下載", "建立實例、搜尋 Modrinth／CurseForge、匯入整合包與管理已安裝內容");
+        ShowStage(Loc.T("Common.074"), Loc.T("MainWindow.026"));
         var control = new DownloadStageControl(new InstanceService());
         control.InstanceCreated += () => _ = Vm.RefreshInstancesPublicAsync();
         control.Margin = new Thickness(0);
@@ -357,16 +456,16 @@ public partial class MainWindow : Window
     void P2PStage_Click(object sender, RoutedEventArgs e)
     {
         if (ToggleNav("p2p")) return;
-        ShowStage("P2P 連線", "陶瓦聯機與 EasyTier 房間工具");
-        AddStageAction("陶瓦聯機 Terracotta", "開房、加入房間與查看連線狀態", Vm.OpenTerracottaCommand);
-        AddStageAction("EasyTier 房間", "進階虛擬區域網路連線", Vm.OpenRoomCommand);
+        ShowStage(Loc.T("Common.076"), Loc.T("MainWindow.027"));
+        AddStageAction(Loc.T("Common.077"), Loc.T("Common.068"), Vm.OpenTerracottaCommand);
+        AddStageAction(Loc.T("Common.069"), Loc.T("Common.070"), Vm.OpenRoomCommand);
         StaggerActions();
     }
 
     void MoreStage_Click(object sender, RoutedEventArgs e)
     {
         if (ToggleNav("more")) return;
-        ShowStage("更多工具", "伺服器、遊戲日誌、種子地圖、地圖、帳號與小遊戲");
+        ShowStage(Loc.T("MainWindow.028"), Loc.T("MainWindow.029"));
         // 固定 2 欄 × 3 列，順序固定，不隨視窗大小跑位；最後一格預留
         // 內建 7 項 ＋ 使用者核准過的插件釘選入口（每格都會標明來源插件）
         var pins = Plugins.ResolvePins().Visible;
@@ -390,21 +489,21 @@ public partial class MainWindow : Window
             };
             grid.Children.Add(b);
         }
-        Add("伺服器查找", "收藏伺服器並查詢即時狀態", Vm.OpenServersCommand);
-        Add("遊戲日誌", "查看遊戲輸出與啟動錯誤", Vm.OpenLogCommand);
-        Add("種子地圖", "結構與群系座標查詢", Vm.OpenSeedMapCommand);
-        Add("地圖管理", "匯入、備份與瀏覽地圖", Vm.OpenMapsCommand);
-        Add("帳號管理", "離線／Microsoft 帳號與重新命名", Vm.OpenAccountsCommand);
-        Add("地城探險", "即時彈幕肉鴿：撐過 10 波、挑戰凋零骷髏王",
+        Add(Loc.T("Common.060"), Loc.T("Common.061"), Vm.OpenServersCommand);
+        Add(Loc.T("Common.062"), Loc.T("MainWindow.030"), Vm.OpenLogCommand);
+        Add(Loc.T("Common.066"), Loc.T("Common.067"), Vm.OpenSeedMapCommand);
+        Add(Loc.T("Common.037"), Loc.T("Common.038"), Vm.OpenMapsCommand);
+        Add(Loc.T("Common.063"), Loc.T("Common.064"), Vm.OpenAccountsCommand);
+        Add(Loc.T("Common.078"), Loc.T("MainWindow.031"),
             new CommunityToolkit.Mvvm.Input.RelayCommand(() =>
-                ShowPage("地城探險", "WASD／方向鍵移動，自動射擊，P 暫停，R 重來", new RoguelikePage(Vm.SelectedAccount), push: true)));
-        Add("插件", "沙盒插件：頁面、彈窗、功能接入（預設全部停用）",
+                ShowPage(Loc.T("Common.078"), Loc.T("MainWindow.032"), new RoguelikePage(Vm.SelectedAccount), push: true)));
+        Add(Loc.T("Common.079"), Loc.T("MainWindow.033"),
             new CommunityToolkit.Mvvm.Input.RelayCommand(() =>
-                ShowPage("插件", "每個插件預設停用、沒有權限，逐項授權", new PluginsPage(Plugins), push: true)));
+                ShowPage(Loc.T("Common.079"), Loc.T("MainWindow.034"), new PluginsPage(Plugins), push: true)));
         foreach (var pin in pins)
         {
             var captured = pin;
-            Add((pin.Icon.Length > 0 ? pin.Icon + " " : "") + pin.Label, $"由插件「{pin.PluginName}」提供",
+            Add((pin.Icon.Length > 0 ? pin.Icon + " " : "") + pin.Label, Loc.T("MainWindow.035", pin.PluginName),
                 new CommunityToolkit.Mvvm.Input.RelayCommand(() => Plugins.OpenPin(captured)));
         }
         StageScroll.Visibility = Visibility.Collapsed;
@@ -418,7 +517,7 @@ public partial class MainWindow : Window
     void MusicStage_Click(object sender, RoutedEventArgs e)
     {
         if (ToggleNav("music")) return;
-        ShowStage("音樂", "播放、暫停、切換曲目或選擇音樂資料夾");
+        ShowStage(Loc.T("Common.080"), Loc.T("MainWindow.036"));
         StageActions.Children.Clear();
         var panel = new StackPanel { Margin = new Thickness(4) };
         panel.Children.Add(new TextBlock { Text = Vm.MusicTitle, FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) });
@@ -429,7 +528,7 @@ public partial class MainWindow : Window
         controls.Children.Add(new Button { Content = "⏭", Width = 44, Height = 36, Command = Vm.NextMusicCommand });
         panel.Children.Add(controls);
         panel.Children.Add(new Slider { Minimum = 0, Maximum = 1, Value = Vm.MusicVolume, Margin = new Thickness(0,0,0,12) });
-        panel.Children.Add(new Button { Content = "📁 音樂資料夾", Command = Vm.AddMusicFolderCommand, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12,6,12,6) });
+        panel.Children.Add(new Button { Content = Loc.T("MainWindow.037"), Command = Vm.AddMusicFolderCommand, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12,6,12,6) });
         StageActions.ItemWidth = double.NaN;
         StageActions.ItemHeight = double.NaN;
         StageActions.Children.Add(panel);

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using IEML.Core.Services;
 namespace IEML.App;
 
 /// 視窗內的確認／提示（取代 MessageBox）。顯示在主視窗的對話框層（MainWindow.ShowModal）；
@@ -52,9 +53,9 @@ public static class Dialogs
     }
 
     /// 是／否確認：回傳 true＝使用者按了確定。
-    public static async Task<bool> ConfirmAsync(string title, string message, string yes = "確定", string no = "取消") =>
+    public static async Task<bool> ConfirmAsync(string title, string message, string yes = Loc.T("Dialogs.001"), string no = Loc.T("Common.034")) =>
         await ChoiceAsync(title, message, yes, no) == 0;
 
     /// 單純提示（只有「好」）。
-    public static Task InfoAsync(string title, string message) => ChoiceAsync(title, message, "好");
+    public static Task InfoAsync(string title, string message) => ChoiceAsync(title, message, Loc.T("Dialogs.002"));
 }

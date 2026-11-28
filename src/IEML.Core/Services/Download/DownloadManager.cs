@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using IEML.Core.Services;
 namespace IEML.Core.Services.Download;
 
 /// Single place for all downloads we start ourselves: global parallel limit, retry policy,
@@ -150,7 +151,7 @@ public sealed class DownloadManager
                 catch (Exception ex) when (attempt < MaxRetries && IsRetryable(ex, out var wait))
                 {
                     t.SpeedBps = 0;
-                    t.Error = $"{Describe(ex)}（重試 {attempt + 1}/{MaxRetries}）";
+                    t.Error = Loc.T("DownloadManager.001", Describe(ex), attempt + 1, MaxRetries);
                     try { await Task.Delay(wait ?? TimeSpan.FromSeconds(Math.Pow(2, attempt + 1)), cts.Token); }
                     catch (OperationCanceledException) { OnStopped(t); return; }
                 }
@@ -207,10 +208,10 @@ public sealed class DownloadManager
 
     static string Describe(Exception ex) => ex switch
     {
-        DownloadHttpException { Status: HttpStatusCode.Forbidden } => "HTTP 403（來源拒絕下載）",
-        DownloadHttpException { Status: HttpStatusCode.NotFound } => "HTTP 404（檔案不存在）",
+        DownloadHttpException { Status: HttpStatusCode.Forbidden } => Loc.T("DownloadManager.002"),
+        DownloadHttpException { Status: HttpStatusCode.NotFound } => Loc.T("DownloadManager.003"),
         DownloadHttpException h => $"HTTP {(int)h.Status}",
-        InvalidDataException => "檢查碼不符",
+        InvalidDataException => Loc.T("Common.103"),
         _ => ex.Message
     };
 }

@@ -40,7 +40,7 @@ public partial class LogPage : UserControl
         UpdateCount();
     }
 
-    void UpdateCount() => CountText.Text = $"{_lines} 行";
+    void UpdateCount() => CountText.Text = Loc.T("LogPage.003", _lines);
 
     void Clear_Click(object s, RoutedEventArgs e)
     {
@@ -51,7 +51,7 @@ public partial class LogPage : UserControl
 
     void Copy_Click(object s, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(LogBox.Text); CountText.Text = "已複製"; }
-        catch (Exception ex) { CountText.Text = "複製失敗：" + ex.Message; }
+        try { Clipboard.SetText(LogBox.Text); CountText.Text = Loc.T("Common.058"); }
+        catch (Exception ex) { CountText.Text = Loc.T("Common.059") + ex.Message; }
     }
 }

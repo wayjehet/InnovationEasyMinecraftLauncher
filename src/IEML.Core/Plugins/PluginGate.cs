@@ -1,3 +1,4 @@
+using IEML.Core.Services;
 namespace IEML.Core.Plugins;
 
 public sealed class PluginDeniedException : Exception
@@ -48,14 +49,14 @@ public static class PluginGate
 
     public static void Authorize(PluginManifest manifest, PluginState state, string method)
     {
-        if (!state.Enabled) throw new PluginDeniedException("插件未啟用");
-        if (!Methods.TryGetValue(method, out var need)) throw new PluginDeniedException($"未知的方法：{method}");
-        if (V2Only.Contains(method) && manifest.ApiVersion < 2) throw new PluginDeniedException($"{method} 需要 manifest 宣告 apiVersion ≥ 2");
+        if (!state.Enabled) throw new PluginDeniedException(Loc.T("Common.094"));
+        if (!Methods.TryGetValue(method, out var need)) throw new PluginDeniedException(Loc.T("PluginGate.001", method));
+        if (V2Only.Contains(method) && manifest.ApiVersion < 2) throw new PluginDeniedException(Loc.T("PluginGate.002", method));
         if (need is null) return;
-        if (!manifest.Permissions.Contains(need)) throw new PluginDeniedException($"插件沒有在 manifest 宣告權限 {need}");
-        if (!state.Granted.Contains(need)) throw new PluginDeniedException($"使用者尚未授權：{need}（到「更多 → 插件」勾選）");
+        if (!manifest.Permissions.Contains(need)) throw new PluginDeniedException(Loc.T("PluginGate.003", need));
+        if (!state.Granted.Contains(need)) throw new PluginDeniedException(Loc.T("PluginGate.004", need));
         // exec 另外要求「同意紀錄仍有效」：協議、插件版本、exec 清單任何一項變了都要重新同意。
         if (method == "exec.run" && !ExecPolicy.IsConsentValid(state.ExecAgreement, manifest.Version, manifest.Exec))
-            throw new PluginDeniedException("exec 的同意紀錄已失效，請到「更多 → 插件」重新勾選 exec");
+            throw new PluginDeniedException(Loc.T("PluginGate.005"));
     }
 }

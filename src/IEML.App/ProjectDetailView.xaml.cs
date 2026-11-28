@@ -26,12 +26,12 @@ public partial class ProjectDetailView : UserControl
         public string Title { get; init; } = "";
         public bool Required { get; init; }
         public bool VersionsLoaded { get; set; }
-        public static readonly DepChoice Auto = new() { Id = null, Text = "自動（最新相容版）" };
+        public static readonly DepChoice Auto = new() { Id = null, Text = Loc.T("ProjectDetailView.007") };
         public ObservableCollection<DepChoice> Choices { get; } = new() { Auto };
         public DepChoice Choice { get; set; } = Auto;
         bool _sel;
         public bool Selected { get => _sel; set { _sel = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Selected))); } }
-        public string Label => (Required ? "必要前置：" : "可選前置：") + Title;
+        public string Label => (Required ? Loc.T("ProjectDetailView.008") : Loc.T("ProjectDetailView.009")) + Title;
         public Visibility RequiredVisibility => Required ? Visibility.Visible : Visibility.Collapsed;
         public Visibility OptionalVisibility => Required ? Visibility.Collapsed : Visibility.Visible;
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -57,15 +57,15 @@ public partial class ProjectDetailView : UserControl
         TitleText.Text = hit.Title;
         DescText.Text = hit.Description;
         SetIcon(hit.IconUrl);
-        LongDescText.Text = ""; LongDescScroll.Visibility = Visibility.Collapsed; DescToggle.Visibility = Visibility.Collapsed; DescToggle.Content = "▸ 專案說明";
+        LongDescText.Text = ""; LongDescScroll.Visibility = Visibility.Collapsed; DescToggle.Visibility = Visibility.Collapsed; DescToggle.Content = Loc.T("ProjectDetailView.002");
         MatchOnly.Visibility = AutoDeps.Visibility = isPack ? Visibility.Collapsed : Visibility.Visible;
-        TargetText.Text = isPack ? "安裝後會建立一個新的實例"
-            : target is null ? "尚未選擇實例，請回上一頁選一個再安裝"
-            : $"安裝到：{target.Name}（{target.McVersion} · {target.Loader}）";
+        TargetText.Text = isPack ? Loc.T("ProjectDetailView.010")
+            : target is null ? Loc.T("ProjectDetailView.011")
+            : Loc.T("ProjectDetailView.012", target.Name, target.McVersion, target.Loader);
         VersionList.ItemsSource = null;
         ClearDeps();
         InstallButton.IsEnabled = false;
-        StatusText.Text = "載入版本中…";
+        StatusText.Text = Loc.T("ProjectDetailView.013");
         _ = LoadLongDescAsync(hit);
         await LoadVersionsAsync();
     }
@@ -100,7 +100,7 @@ public partial class ProjectDetailView : UserControl
     {
         bool show = LongDescScroll.Visibility != Visibility.Visible;
         LongDescScroll.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        DescToggle.Content = show ? "▾ 收起說明" : "▸ 專案說明";
+        DescToggle.Content = show ? Loc.T("ProjectDetailView.014") : Loc.T("ProjectDetailView.002");
     }
 
     async Task LoadVersionsAsync()
@@ -114,11 +114,11 @@ public partial class ProjectDetailView : UserControl
             if (token != _load) return; // 期間又換了項目或篩選
             VersionList.ItemsSource = list;
             StatusText.Text = list.Count == 0
-                ? (filtering ? "沒有符合目前實例的版本，可取消上方勾選看全部版本。" : "這個專案沒有可下載的版本。")
-                : $"共 {list.Count} 個版本（新→舊），選一個再按安裝。";
+                ? (filtering ? Loc.T("ProjectDetailView.015") : Loc.T("ProjectDetailView.016"))
+                : Loc.T("ProjectDetailView.017", list.Count);
             if (list.Count > 0) VersionList.SelectedIndex = 0;
         }
-        catch (Exception ex) { if (token == _load) StatusText.Text = "載入版本失敗：" + ex.Message; }
+        catch (Exception ex) { if (token == _load) StatusText.Text = Loc.T("ProjectDetailView.018") + ex.Message; }
     }
 
     async void Filter_Changed(object sender, RoutedEventArgs e)
@@ -142,7 +142,7 @@ public partial class ProjectDetailView : UserControl
         if (VersionList.SelectedItem is not ContentVersion v || _src is null) { InstallButton.IsEnabled = false; return; }
         InstallButton.IsEnabled = true;
         var log = (v.Changelog ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
-        ChangelogText.Text = log.Length == 0 ? "" : "更新內容：" + (log.Length > 160 ? log[..160] + "…" : log);
+        ChangelogText.Text = log.Length == 0 ? "" : Loc.T("ProjectDetailView.019") + (log.Length > 160 ? log[..160] + "…" : log);
 
         var req = v.Deps.Where(d => d.Kind == "required" && d.ProjectId != null).Select(d => d.ProjectId!).Distinct().ToList();
         var opt = v.Deps.Where(d => d.Kind == "optional" && d.ProjectId != null).Select(d => d.ProjectId!).Distinct().ToList();
@@ -153,7 +153,7 @@ public partial class ProjectDetailView : UserControl
             catch { /* 查不到名稱就顯示 id，不影響安裝 */ }
         }
         if (VersionList.SelectedItem != v) return; // 等待期間使用者又選了別的版本
-        RequiredText.Text = req.Count == 0 && opt.Count == 0 ? "前置模組：無" : "前置模組（可以自己指定版本；不選就自動挑最新的相容版）：";
+        RequiredText.Text = req.Count == 0 && opt.Count == 0 ? Loc.T("ProjectDetailView.020") : Loc.T("ProjectDetailView.021");
         DepList.ItemsSource = req.Select(id => new DepRow { ProjectId = id, Title = DepTitle(id), Required = true, Selected = true })
             .Concat(opt.Select(id => new DepRow { ProjectId = id, Title = DepTitle(id), Required = false }))
             .ToList();
@@ -169,9 +169,9 @@ public partial class ProjectDetailView : UserControl
             var list = await _src.ListVersionsAsync(new ContentHit(row.ProjectId, row.Title, "", null, ContentKind.Mod), _target, _target is not null);
             foreach (var v in list)
                 row.Choices.Add(new DepChoice { Id = v.Id, Text = $"{v.Number}（{v.TypeText} · {v.Date:yyyy-MM-dd}）" });
-            if (list.Count == 0) row.Choices.Add(new DepChoice { Id = null, Text = "（沒有符合這個實例的版本）" });
+            if (list.Count == 0) row.Choices.Add(new DepChoice { Id = null, Text = Loc.T("ProjectDetailView.022") });
         }
-        catch (Exception ex) { row.VersionsLoaded = false; StatusText.Text = $"載入「{row.Title}」的版本失敗：{ex.Message}"; }
+        catch (Exception ex) { row.VersionsLoaded = false; StatusText.Text = Loc.T("ProjectDetailView.023", row.Title, ex.Message); }
     }
 
     // 為可選前置指定了版本 → 自動勾選它（否則指定了也不會安裝）
@@ -183,20 +183,20 @@ public partial class ProjectDetailView : UserControl
     async void Install_Click(object sender, RoutedEventArgs e)
     {
         if (_hit is not { } hit || VersionList.SelectedItem is not ContentVersion v || _src is null) return;
-        if (hit.Kind != ContentKind.Modpack && _target is null) { StatusText.Text = "請先回上一頁選一個實例。"; return; }
+        if (hit.Kind != ContentKind.Modpack && _target is null) { StatusText.Text = Loc.T("ProjectDetailView.024"); return; }
         InstallButton.IsEnabled = false;
-        StatusText.Text = $"安裝中：{hit.Title} {v.Number}…";
+        StatusText.Text = Loc.T("ProjectDetailView.025", hit.Title, v.Number);
         try
         {
             var rows = (DepList.ItemsSource as IEnumerable<DepRow>)?.ToList() ?? new List<DepRow>();
             var optional = rows.Where(r => !r.Required && r.Selected).Select(r => r.ProjectId).ToList();
             var pinned = rows.Where(r => r.Choice?.Id is not null).ToDictionary(r => r.ProjectId, r => r.Choice!.Id!);
             var warnings = await _src.InstallVersionAsync(_target, hit, v, AutoDeps.IsChecked == true, optional, default, pinned);
-            StatusText.Text = (hit.Kind == ContentKind.Modpack ? $"已建立整合包實例：{hit.Title}" : $"已安裝：{hit.Title} {v.Number}")
+            StatusText.Text = (hit.Kind == ContentKind.Modpack ? Loc.T("Common.039", hit.Title) : Loc.T("ProjectDetailView.026", hit.Title, v.Number))
                               + (warnings.Count > 0 ? "\n" + string.Join("\n", warnings) : "");
             Installed?.Invoke();
         }
-        catch (Exception ex) { StatusText.Text = "安裝失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.028") + ex.Message; }
         finally { InstallButton.IsEnabled = true; }
     }
 

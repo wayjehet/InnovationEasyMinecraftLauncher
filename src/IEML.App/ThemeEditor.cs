@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using IEML.Core.Services;
 namespace IEML.App;
 
 /// 主題的所有顏色（#RRGGBB）。預設值＝Theme.xaml 原本的配色。
@@ -18,13 +19,13 @@ public sealed class ThemeSettings
     /// 可調整的部分：欄位名、標題、說明；以及它對應的 Theme.xaml 資源名。
     public static readonly (string Key, string Title, string Hint, string Resource)[] Parts =
     {
-        ("Accent",   "強調色",          "主按鈕、進度條、高亮、發光",     "AccentBrush"),
-        ("Window",   "視窗背景",        "最底層的背景",                   "WindowBg"),
-        ("Panel",    "面板／卡片底色",  "左右欄與卡片的底色",             "PanelBg"),
-        ("Line",     "外框與分隔線",    "",                               "LineBrush"),
-        ("Text",     "主要文字",        "",                               "TextBrush"),
-        ("Muted",    "圖標／次要文字",  "說明文字、圖標",                 "MutedBrush"),
-        ("OnAccent", "強調色上的文字",  "主按鈕（青底）上的字色",         "OnAccentBrush"),
+        ("Accent",   Loc.T("ThemeEditor.001"),          Loc.T("ThemeEditor.002"),     "AccentBrush"),
+        ("Window",   Loc.T("Common.089"),        Loc.T("ThemeEditor.003"),                   "WindowBg"),
+        ("Panel",    Loc.T("ThemeEditor.004"),  Loc.T("ThemeEditor.005"),             "PanelBg"),
+        ("Line",     Loc.T("ThemeEditor.006"),    "",                               "LineBrush"),
+        ("Text",     Loc.T("ThemeEditor.007"),        "",                               "TextBrush"),
+        ("Muted",    Loc.T("ThemeEditor.008"),  Loc.T("ThemeEditor.009"),                 "MutedBrush"),
+        ("OnAccent", Loc.T("ThemeEditor.010"),  Loc.T("ThemeEditor.011"),         "OnAccentBrush"),
     };
 
     public string Get(string key) => key switch

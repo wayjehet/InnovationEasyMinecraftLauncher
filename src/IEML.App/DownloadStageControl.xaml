@@ -1,4 +1,4 @@
-<UserControl x:Class="IEML.App.DownloadStageControl"
+<UserControl xmlns:l="clr-namespace:IEML.App" x:Class="IEML.App.DownloadStageControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:IEML.App">
@@ -16,12 +16,12 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" Padding="0,0,0,10">
       <StackPanel>
-        <TextBlock Text="下載中心" FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
+        <TextBlock Text="{l:T DownloadStageControl.001}" FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
         <WrapPanel>
-          <Button x:Name="GameTab" Content="遊戲" Width="74" Height="32" Margin="0,0,6,6" Click="Tab_Click" Tag="game"/>
-          <Button x:Name="ContentTab" Content="內容" Width="74" Height="32" Margin="0,0,6,6" Click="Tab_Click" Tag="content"/>
-          <Button Content="匯入整合包" Height="32" Padding="12,0" Margin="0,0,6,6" Click="ImportLocal_Click" ToolTip="匯入本機 .mrpack／.zip 整合包（已安裝的模組、光影、資源包請到「實例設置」管理）"/>
-          <Button x:Name="MapsTab" Content="地圖" Width="74" Height="32" Margin="0,0,6,6" Click="Maps_Click" ToolTip="匯入／下載地圖到「內容」分頁「安裝到」選的實例"/>
+          <Button x:Name="GameTab" Content="{l:T DownloadStageControl.002}" Width="74" Height="32" Margin="0,0,6,6" Click="Tab_Click" Tag="game"/>
+          <Button x:Name="ContentTab" Content="{l:T DownloadStageControl.003}" Width="74" Height="32" Margin="0,0,6,6" Click="Tab_Click" Tag="content"/>
+          <Button Content="{l:T DownloadStageControl.004}" Height="32" Padding="12,0" Margin="0,0,6,6" Click="ImportLocal_Click" ToolTip="{l:T DownloadStageControl.005}"/>
+          <Button x:Name="MapsTab" Content="{l:T Common.035}" Width="74" Height="32" Margin="0,0,6,6" Click="Maps_Click" ToolTip="{l:T DownloadStageControl.006}"/>
         </WrapPanel>
       </StackPanel>
     </Border>
@@ -40,20 +40,20 @@
             <ComboBoxItem Content="Modrinth" Tag="Modrinth"/><ComboBoxItem Content="CurseForge" Tag="CurseForge"/>
           </ComboBox>
           <ComboBox Style="{StaticResource DarkComboBox}" x:Name="SortBox" Width="100" Height="32" Margin="0,0,6,6" SelectedIndex="0" SelectionChanged="FiltersChanged">
-            <ComboBoxItem Content="相關度" Tag="relevance"/><ComboBoxItem Content="下載數" Tag="downloads"/><ComboBoxItem Content="最新發布" Tag="newest"/><ComboBoxItem Content="最近更新" Tag="updated"/>
+            <ComboBoxItem Content="{l:T Common.019}" Tag="relevance"/><ComboBoxItem Content="{l:T Common.020}" Tag="downloads"/><ComboBoxItem Content="{l:T Common.021}" Tag="newest"/><ComboBoxItem Content="{l:T Common.022}" Tag="updated"/>
           </ComboBox>
           <ComboBox Style="{StaticResource DarkComboBox}" x:Name="CategoryBox" Width="120" Height="32" Margin="0,0,6,6" SelectionChanged="FiltersChanged"/>
           <ComboBox Style="{StaticResource DarkComboBox}" x:Name="LoaderFilterBox" Width="100" Height="32" Margin="0,0,6,6" SelectionChanged="FiltersChanged"/>
           <ComboBox Style="{StaticResource DarkComboBox}" x:Name="EnvBox" Width="100" Height="32" Margin="0,0,6,6" SelectedIndex="0" SelectionChanged="FiltersChanged">
-            <ComboBoxItem Content="全部端" Tag=""/><ComboBoxItem Content="客戶端" Tag="client"/><ComboBoxItem Content="伺服器" Tag="server"/>
+            <ComboBoxItem Content="{l:T DownloadStageControl.007}" Tag=""/><ComboBoxItem Content="{l:T DownloadStageControl.008}" Tag="client"/><ComboBoxItem Content="{l:T Common.036}" Tag="server"/>
           </ComboBox>
-          <ComboBox x:Name="FilterMcBox" Width="120" Height="32" Margin="0,0,6,6" IsEditable="True" SelectionChanged="FiltersChanged"/>
-          <TextBlock Text="安裝到" Foreground="#FF888888" VerticalAlignment="Center" Margin="6,0,6,6"/>
+          <ComboBox x:Name="FilterMcBox" Style="{StaticResource DarkEditableComboBox}" Width="120" Height="32" Margin="0,0,6,6" IsEditable="True" SelectionChanged="FiltersChanged"/>
+          <TextBlock Text="{l:T DownloadStageControl.009}" Foreground="#FF888888" VerticalAlignment="Center" Margin="6,0,6,6"/>
           <ComboBox Style="{StaticResource DarkComboBox}" x:Name="TargetBox" Width="150" Height="32" Margin="0,0,6,6" SelectionChanged="TargetChanged"/>
         </WrapPanel>
-        <Button DockPanel.Dock="Right" Content="搜尋" Width="72" Height="32" Margin="8,0,0,0" Click="Search_Click"/>
+        <Button DockPanel.Dock="Right" Content="{l:T Common.009}" Width="72" Height="32" Margin="8,0,0,0" Click="Search_Click"/>
         <ComboBox Style="{StaticResource DarkComboBox}" DockPanel.Dock="Right" x:Name="KindBox" Width="100" Height="32" Margin="8,0,0,0" SelectedIndex="0" SelectionChanged="KindChanged">
-          <ComboBoxItem Content="模組" Tag="Mod"/><ComboBoxItem Content="光影" Tag="Shader"/><ComboBoxItem Content="資源包" Tag="ResourcePack"/><ComboBoxItem Content="整合包" Tag="Modpack"/>
+          <ComboBoxItem Content="{l:T Common.010}" Tag="Mod"/><ComboBoxItem Content="{l:T Common.011}" Tag="Shader"/><ComboBoxItem Content="{l:T Common.012}" Tag="ResourcePack"/><ComboBoxItem Content="{l:T Common.013}" Tag="Modpack"/>
         </ComboBox>
         <TextBox x:Name="QueryBox" Height="32"/>
       </DockPanel>
@@ -63,7 +63,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate>
             <DockPanel Margin="4">
-              <Button DockPanel.Dock="Right" Content="安裝" Padding="12,4" Margin="8,0,0,0" VerticalAlignment="Center" Tag="{Binding}" Click="InstallHit_Click"/>
+              <Button DockPanel.Dock="Right" Content="{l:T Common.016}" Padding="12,4" Margin="8,0,0,0" VerticalAlignment="Center" Tag="{Binding}" Click="InstallHit_Click"/>
               <StackPanel>
                 <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Text="{Binding Description}" Foreground="#FF888888" TextWrapping="Wrap" MaxHeight="36"/>

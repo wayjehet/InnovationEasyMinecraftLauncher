@@ -24,6 +24,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using IEML.Core.Services;
 
 namespace IEML.Core.Plugins;
 
@@ -43,13 +44,13 @@ public sealed class ExecDecl
     /// 回傳錯誤訊息；null＝通過。
     public string? Validate()
     {
-        if (!IdRx.IsMatch(Id)) return $"exec id 格式不正確：{Id}（小寫英數、底線、連字號，1–32 字）";
-        if (string.IsNullOrWhiteSpace(File) || File.Length > 200) return $"exec「{Id}」的 file 必填且不超過 200 字";
+        if (!IdRx.IsMatch(Id)) return Loc.T("PluginExec.001", Id);
+        if (string.IsNullOrWhiteSpace(File) || File.Length > 200) return Loc.T("PluginExec.002", Id);
         if (Path.IsPathRooted(File) || File.Contains("..") || File.Contains(':') || File.StartsWith('\\') || File.StartsWith('/'))
-            return $"exec「{Id}」的 file 必須是插件資料夾內的相對路徑";
-        if (!File.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return $"exec「{Id}」只允許 .exe";
-        if (!ShaRx.IsMatch(Sha256)) return $"exec「{Id}」的 sha256 必須是 64 字元十六進位";
-        if (Description.Length > 200) return $"exec「{Id}」的 description 太長（上限 200 字）";
+            return Loc.T("PluginExec.003", Id);
+        if (!File.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return Loc.T("PluginExec.004", Id);
+        if (!ShaRx.IsMatch(Sha256)) return Loc.T("PluginExec.005", Id);
+        if (Description.Length > 200) return Loc.T("PluginExec.006", Id);
         return null;
     }
 
@@ -57,14 +58,14 @@ public sealed class ExecDecl
     public static string? ValidateAll(IReadOnlyList<ExecDecl> decls)
     {
         if (decls is null) return null;
-        if (decls.Count > ExecLimits.MaxDecls) return $"exec 最多只能宣告 {ExecLimits.MaxDecls} 個程式";
+        if (decls.Count > ExecLimits.MaxDecls) return Loc.T("PluginExec.007", ExecLimits.MaxDecls);
         var seen = new HashSet<string>();
         foreach (var d in decls)
         {
-            if (d is null) return "exec 內含空項目";
+            if (d is null) return Loc.T("PluginExec.008");
             var err = d.Validate();
             if (err is not null) return err;
-            if (!seen.Add(d.Id)) return $"exec id 重複：{d.Id}";
+            if (!seen.Add(d.Id)) return Loc.T("PluginExec.009", d.Id);
         }
         return null;
     }
@@ -152,15 +153,15 @@ public static class PluginExecRunner
 
         // 1) 只能指名宣告過的 id
         var decl = declared.FirstOrDefault(d => d is not null && d.Id == execId)
-            ?? throw new PluginDeniedException($"這個插件沒有宣告可執行的程式：{execId}");
+            ?? throw new PluginDeniedException(Loc.T("Common.083", execId));
 
         // 2) 驗證參數
-        if (args.Count > ExecLimits.MaxArgs) throw new ArgumentException($"參數最多 {ExecLimits.MaxArgs} 個");
+        if (args.Count > ExecLimits.MaxArgs) throw new ArgumentException(Loc.T("PluginExec.010", ExecLimits.MaxArgs));
         foreach (var a in args)
         {
-            if (a is null) throw new ArgumentException("參數不能是 null");
-            if (a.Length > ExecLimits.MaxArgLength) throw new ArgumentException($"單一參數最長 {ExecLimits.MaxArgLength} 字");
-            if (a.Contains('\0')) throw new ArgumentException("參數不能包含 NUL 字元");
+            if (a is null) throw new ArgumentException(Loc.T("PluginExec.011"));
+            if (a.Length > ExecLimits.MaxArgLength) throw new ArgumentException(Loc.T("PluginExec.012", ExecLimits.MaxArgLength));
+            if (a.Contains('\0')) throw new ArgumentException(Loc.T("PluginExec.013"));
         }
 
         var to = timeout ?? ExecLimits.DefaultTimeout;
@@ -168,7 +169,7 @@ public static class PluginExecRunner
 
         // 3) 同時只跑一個：拿不到就直接拒絕，不排隊
         if (!await Gate.WaitAsync(0, CancellationToken.None))
-            throw new InvalidOperationException("已有外部程式正在執行，請稍後再試");
+            throw new InvalidOperationException(Loc.T("PluginExec.014"));
 
         try
         {
@@ -179,7 +180,7 @@ public static class PluginExecRunner
             var actual = SHA256.HashData(lockStream);
             var expected = Convert.FromHexString(decl.Sha256);
             if (!CryptographicOperations.FixedTimeEquals(actual, expected))
-                throw new PluginDeniedException($"「{decl.Id}」的檔案雜湊與 manifest 不符，已拒絕執行（檔案可能被更換）");
+                throw new PluginDeniedException(Loc.T("PluginExec.015", decl.Id));
 
             var psi = new ProcessStartInfo(exePath)
             {
@@ -204,7 +205,7 @@ public static class PluginExecRunner
             psi.Environment["TMP"] = temp;
 
             using var proc = new Process { StartInfo = psi };
-            if (!proc.Start()) throw new InvalidOperationException("無法啟動程式");
+            if (!proc.Start()) throw new InvalidOperationException(Loc.T("PluginExec.016"));
             lockStream.Dispose();                        // 已啟動，可以放開鎖（Windows 對執行中的 exe 本來就不允許覆寫）
 
             try { proc.StandardInput.Close(); } catch { }   // 不給 stdin
@@ -254,15 +255,15 @@ public static class PluginExecRunner
         var full = Path.GetFullPath(Path.Combine(root, relative));
         var rootWithSep = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!full.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
-            throw new PluginDeniedException("程式路徑不在插件資料夾內");
-        if (!File.Exists(full)) throw new FileNotFoundException("找不到宣告的程式檔案：" + relative);
+            throw new PluginDeniedException(Loc.T("PluginExec.017"));
+        if (!File.Exists(full)) throw new FileNotFoundException(Loc.T("PluginExec.018") + relative);
 
         // 從檔案往上走到插件資料夾，任何一層是 ReparsePoint（symlink／junction）都拒絕。
         for (var p = full; p is not null && p.Length > root.Length; p = Path.GetDirectoryName(p))
         {
             var attr = File.GetAttributes(p);
             if ((attr & FileAttributes.ReparsePoint) != 0)
-                throw new PluginDeniedException("程式路徑含有符號連結或連接點，已拒絕");
+                throw new PluginDeniedException(Loc.T("PluginExec.019"));
         }
         return full;
     }

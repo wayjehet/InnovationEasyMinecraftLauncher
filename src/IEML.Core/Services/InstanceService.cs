@@ -5,15 +5,27 @@ namespace IEML.Core.Services;
 public class InstanceService : IInstanceService
 {
     public string GetInstanceDir(Guid id) => InstanceRoots.DirFor(id);
-    string CfgPath(Guid id) => Path.Combine(GetInstanceDir(id), "instance.json");
+    string CfgPath(Guid id) => LegacyInstances.TryGet(id, out var le)
+        ? LegacyInstances.ConfigPath(le)                                    // 傳統目錄：versions\<名稱>\ieml-instance.json
+        : Path.Combine(GetInstanceDir(id), "instance.json");
 
     public async Task<IReadOnlyList<InstanceConfig>> ListAsync()
     {
         var res = new List<InstanceConfig>();
         var seen = new HashSet<Guid>();
+        LegacyInstances.Refresh();
         foreach (var root in InstanceRoots.All)
         {
             if (!Directory.Exists(root.Path)) continue;   // 外接硬碟沒插等：略過，不報錯
+            if (LegacyInstances.IsLegacyRoot(root.Path))
+            {
+                foreach (var e in LegacyInstances.EntriesOf(root.Path))
+                {
+                    try { var cfg = await LegacyInstances.LoadAsync(e); if (seen.Add(cfg.Id)) res.Add(cfg); }
+                    catch { }
+                }
+                continue;
+            }
             foreach (var dir in Directory.GetDirectories(root.Path))
             {
                 var p = Path.Combine(dir, "instance.json");
@@ -29,8 +41,11 @@ public class InstanceService : IInstanceService
         return res.OrderBy(i => i.CreatedAt).ToList();
     }
 
-    public async Task<InstanceConfig?> GetAsync(Guid id) =>
-        File.Exists(CfgPath(id)) ? await JsonStore.ReadAsync(CfgPath(id), () => new InstanceConfig()) : null;
+    public async Task<InstanceConfig?> GetAsync(Guid id)
+    {
+        if (LegacyInstances.TryGet(id, out var le)) return await LegacyInstances.LoadAsync(le);
+        return File.Exists(CfgPath(id)) ? await JsonStore.ReadAsync(CfgPath(id), () => new InstanceConfig()) : null;
+    }
 
     public async Task<InstanceConfig> CreateAsync(InstanceConfig cfg)
     {
@@ -45,6 +60,8 @@ public class InstanceService : IInstanceService
 
     public Task DeleteAsync(Guid id)
     {
+        if (LegacyInstances.TryGet(id, out _))
+            throw new InvalidOperationException(Loc.T("InstanceService.001"));
         var d = GetInstanceDir(id);
         if (Directory.Exists(d)) Directory.Delete(d, true);
         return Task.CompletedTask;

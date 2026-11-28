@@ -43,9 +43,9 @@ public sealed class PublicServerService
         var url = $"{Base}?edition=java&limit=25&page={page}" + (q.Length > 0 ? $"&q={Uri.EscapeDataString(q)}" : "");
         using var res = await Http.GetAsync(url, ct);
         var body = await res.Content.ReadAsStringAsync(ct);
-        if ((int)res.StatusCode == 429) throw new InvalidOperationException("公開伺服器 API 要求降低頻率（429），請稍後再試。");
+        if ((int)res.StatusCode == 429) throw new InvalidOperationException(Loc.T("PublicServerService.001"));
         if (!res.IsSuccessStatusCode)
-            throw new InvalidOperationException($"公開伺服器 API 回應 {(int)res.StatusCode}：{ErrorMessage(body)}");
+            throw new InvalidOperationException(Loc.T("PublicServerService.002", (int)res.StatusCode, ErrorMessage(body)));
 
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;

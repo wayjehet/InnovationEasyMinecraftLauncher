@@ -8,6 +8,7 @@ public partial class App : System.Windows.Application
 {
     public App()
     {
+        Loc.Init();   // 語言系統：必須在任何視窗建立之前
         // 介面執行緒上沒人接的例外：記錄下來並提示，而不是整個程式無聲消失
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         // 其他執行緒的例外：只能記錄（.NET 會結束程式，但至少留下原因）
@@ -22,9 +23,9 @@ public partial class App : System.Windows.Application
         try
         {
             MessageBox.Show(
-                "發生未預期的錯誤，但啟動器會繼續執行。\n\n" + e.Exception.Message +
-                "\n\n詳細記錄已寫入：\n" + CrashLogPath +
-                "\n\n回報問題時請附上這個檔案。",
+                Loc.T("App.001") + e.Exception.Message +
+                Loc.T("App.002") + CrashLogPath +
+                Loc.T("App.003"),
                 "Innovation Easy Minecraft Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch { }

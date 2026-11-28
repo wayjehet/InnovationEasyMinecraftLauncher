@@ -41,7 +41,7 @@ public class AccountService : IAccountService
             cacheLen = scope.CacheSize;
         }
         var uuid = session.UUID ?? "";
-        GameLog.Append($"Microsoft 登入完成（{session.Username}），登入快取 {(cacheLen > 2 ? "已加密保存" : "是空的：函式庫沒有存下登入狀態")}（{cacheLen} 位元組）");
+        GameLog.Append(Loc.T("AccountService.001", session.Username, (cacheLen > 2 ? Loc.T("AccountService.003") : Loc.T("AccountService.004")), cacheLen));
 
         await _lock.WaitAsync();
         try
@@ -65,14 +65,14 @@ public class AccountService : IAccountService
 
     public async Task<MSession> GetSessionAsync(Guid id)
     {
-        var acc = await GetAsync(id) ?? throw new InvalidOperationException("帳號不存在");
+        var acc = await GetAsync(id) ?? throw new InvalidOperationException(Loc.T("Common.095"));
         if (acc.Type == AccountType.Offline) return MSession.CreateOfflineSession(acc.Name);
         using var scope = MicrosoftSessions.Open(id);
         try { return await scope.Handler.AuthenticateSilently(); }
         catch (Exception ex)
         {
             // 靜默登入失敗才會再跳登入視窗；把原因寫進遊戲日誌（不含任何權杖內容）
-            GameLog.Append($"Microsoft 靜默登入失敗（{acc.Name}）：{ex.GetType().Name}: {ex.Message}；快取 {(MicrosoftSessions.HasCache(id) ? "有" : "無")}，大小 {scope.CacheSize} 位元組");
+            GameLog.Append(Loc.T("AccountService.002", acc.Name, ex.GetType().Name, ex.Message, (MicrosoftSessions.HasCache(id) ? Loc.T("AccountService.005") : Loc.T("AccountService.006")), scope.CacheSize));
             return await scope.Handler.Authenticate();   // 重新登入，並存成預設帳號（下次就能靜默登入）
         }
     }

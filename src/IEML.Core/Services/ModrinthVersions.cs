@@ -12,11 +12,11 @@ public record ContentVersion(string Id, string Number, string Name, string Type,
     IReadOnlyList<string> GameVersions, IReadOnlyList<string> Loaders, DateTime Date, long Downloads,
     string? Changelog, IReadOnlyList<VersionDep> Deps)
 {
-    public string TypeText => Type switch { "release" => "正式版", "beta" => "測試版", "alpha" => "早期版", _ => Type };
+    public string TypeText => Type switch { "release" => Loc.T("Common.040"), "beta" => Loc.T("ModrinthVersions.001"), "alpha" => Loc.T("ModrinthVersions.002"), _ => Type };
     public string McText => GameVersions.Count == 0 ? "" :
-        GameVersions.Count <= 3 ? string.Join("、", GameVersions) : $"{GameVersions[0]}…{GameVersions[^1]}（共 {GameVersions.Count} 個版本）";
+        GameVersions.Count <= 3 ? string.Join("、", GameVersions) : Loc.T("ModrinthVersions.003", GameVersions[0], GameVersions[^1], GameVersions.Count);
     public string LoadersText => string.Join("／", Loaders);
-    public string Sub => string.Join(" · ", new[] { TypeText, McText, LoadersText, Date.ToString("yyyy-MM-dd"), $"{Downloads:N0} 下載" }
+    public string Sub => string.Join(" · ", new[] { TypeText, McText, LoadersText, Date.ToString("yyyy-MM-dd"), Loc.T("Common.093", Downloads.ToString("N0")) }
         .Where(x => !string.IsNullOrEmpty(x)));
 }
 
@@ -54,7 +54,7 @@ public partial class ModrinthService : IVersionSource
     static JsonElement PrimaryFileOf(JsonElement version)
     {
         var files = version.GetProperty("files");
-        if (files.GetArrayLength() == 0) throw new InvalidOperationException("此版本沒有可下載的檔案");
+        if (files.GetArrayLength() == 0) throw new InvalidOperationException(Loc.T("ModrinthVersions.004"));
         var f = files.EnumerateArray().FirstOrDefault(x => x.TryGetProperty("primary", out var p) && p.GetBoolean());
         return f.ValueKind == JsonValueKind.Undefined ? files[0] : f;
     }
@@ -130,7 +130,7 @@ public partial class ModrinthService : IVersionSource
             return warnings;
         }
 
-        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException("找不到實例");
+        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException(Loc.T("Common.096"));
         var loader = kind == ContentKind.Mod && cfg.Loader != LoaderType.Vanilla ? LoaderName(cfg.Loader) : null;
         var dir = Path.Combine(_instances.GetInstanceDir(instanceId), FolderFor(kind));
         Directory.CreateDirectory(dir);
@@ -145,13 +145,13 @@ public partial class ModrinthService : IVersionSource
         foreach (var opt in optionalProjects ?? Array.Empty<string>())
         {
             try { await InstallProject(opt, cfg.McVersion, loader, dir, seen, 1, ct, pinnedVersions); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add($"可選前置 {opt} 沒有安裝：{ex.Message}"); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add(Loc.T("Common.101", opt, ex.Message)); }
         }
 
         var dest = Path.Combine(dir, fname);
         await DownloadAsync(url, dest, sha1, ct);
         try { await RemoveOtherVersionsAsync(dir, projectId, dest, ct); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add("新版本已裝好，但沒能清理同模組的舊版本檔案（請到資料夾確認）：" + ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add(Loc.T("Common.102") + ex.Message); }
         return warnings;
     }
 

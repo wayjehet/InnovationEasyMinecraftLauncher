@@ -1,4 +1,4 @@
-<UserControl x:Class="IEML.App.LauncherSettingsPage"
+<UserControl xmlns:l="clr-namespace:IEML.App" x:Class="IEML.App.LauncherSettingsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{DynamicResource TextBrush}">
@@ -7,38 +7,42 @@
   </UserControl.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="16">
-      <TextBlock Text="帳號" FontWeight="Bold" FontSize="15"/>
-      <Button Content="開啟帳號管理…" Command="{Binding OpenAccountsCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,6,0,18"/>
+      <TextBlock Text="{l:T LauncherSettingsPage.001}" FontWeight="Bold" FontSize="15"/>
+      <Button Content="{l:T LauncherSettingsPage.002}" Command="{Binding OpenAccountsCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,6,0,18"/>
 
-      <TextBlock Text="CurseForge API 金鑰" FontWeight="Bold" FontSize="15"/>
+      <TextBlock Text="{l:T LauncherSettingsPage.003}" FontWeight="Bold" FontSize="15"/>
       <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,4"
-                 Text="自己到 console.curseforge.com 申請；只存在你的電腦，以 Windows 帳號加密。匯入 Modrinth .mrpack 不需要。"/>
+                 Text="{l:T LauncherSettingsPage.004}"/>
       <DockPanel Margin="0,0,0,2">
-        <Button DockPanel.Dock="Right" Content="儲存" Click="SaveKey_Click" Padding="12,4" Margin="8,0,0,0"/>
+        <Button DockPanel.Dock="Right" Content="{l:T Common.056}" Click="SaveKey_Click" Padding="12,4" Margin="8,0,0,0"/>
         <PasswordBox x:Name="KeyBox"/>
       </DockPanel>
       <TextBlock x:Name="KeyStatus" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,18"/>
 
-      <TextBlock Text="實例目錄" FontWeight="Bold" FontSize="15"/>
+      <TextBlock Text="{l:T LauncherSettingsPage.005}" FontWeight="Bold" FontSize="15"/>
       <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,4"
-                 Text="實例目錄的新增、移除、切換與開啟，已移到「實例選擇」裡（上方的「目錄」下拉選單）。"/>
-      <Button Content="開啟實例選擇…" Command="{Binding OpenInstancePickerCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,6,0,18"/>
+                 Text="{l:T LauncherSettingsPage.006}"/>
+      <Button Content="{l:T LauncherSettingsPage.007}" Command="{Binding OpenInstancePickerCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,6,0,18"/>
 
-      <TextBlock Text="外觀與素材" FontWeight="Bold" FontSize="15"/>
-      <Button Content="重設快捷卡片位置" Command="{Binding ResetCardLayoutCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,6,0,10"/>
+      <TextBlock Text="語言 / Language" FontWeight="Bold" FontSize="15"/>
+      <ComboBox x:Name="LangBox" HorizontalAlignment="Left" MinWidth="180" Margin="0,6,0,18"
+                DisplayMemberPath="Name" SelectedValuePath="Code" SelectionChanged="Lang_Changed"/>
+
+      <TextBlock Text="{l:T LauncherSettingsPage.008}" FontWeight="Bold" FontSize="15"/>
+      <Button Content="{l:T LauncherSettingsPage.009}" Command="{Binding ResetCardLayoutCommand}" HorizontalAlignment="Left" Padding="12,5" Margin="0,6,0,10"/>
       <ContentControl x:Name="SkinHost" Margin="0,0,0,18"/>
 
-      <TextBlock Text="關於" FontWeight="Bold" FontSize="15"/>
+      <TextBlock Text="{l:T LauncherSettingsPage.010}" FontWeight="Bold" FontSize="15"/>
       <TextBlock x:Name="VersionText" Margin="0,4,0,0"/>
       <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                 Text="遇到問題請附上「遊戲日誌」回報。"/>
-      <Button Content="開啟 GitHub 專案頁" Click="OpenRepo_Click" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,0"/>
+                 Text="{l:T LauncherSettingsPage.011}"/>
+      <Button Content="{l:T LauncherSettingsPage.012}" Click="OpenRepo_Click" HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,0"/>
       <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-        <Button Content="檢查更新" Command="{Binding CheckUpdateCommand}" Padding="12,5"/>
-        <CheckBox x:Name="AutoUpdateBox" Content="啟動時自動檢查更新" Margin="12,0,0,0" VerticalAlignment="Center" Click="AutoUpdate_Click"/>
+        <Button Content="{l:T Common.018}" Command="{Binding CheckUpdateCommand}" Padding="12,5"/>
+        <CheckBox x:Name="AutoUpdateBox" Content="{l:T LauncherSettingsPage.013}" Margin="12,0,0,0" VerticalAlignment="Center" Click="AutoUpdate_Click"/>
       </StackPanel>
       <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
-                 Text="本專案與 Mojang Studios、Microsoft 無關，亦非其官方產品。"/>
+                 Text="{l:T LauncherSettingsPage.014}"/>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

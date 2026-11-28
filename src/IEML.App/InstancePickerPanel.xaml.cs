@@ -36,8 +36,8 @@ public partial class InstancePickerPanel : UserControl
     readonly MainViewModel _vm;
     readonly Action<bool> _close;
 
-    readonly RootFilterItem _all = new() { Label = "全部目錄" };
-    readonly RootFilterItem _addItem = new() { Label = "＋ 新增目錄…", IsAdd = true };
+    readonly RootFilterItem _all = new() { Label = Loc.T("InstancePickerPanel.008") };
+    readonly RootFilterItem _addItem = new() { Label = Loc.T("InstancePickerPanel.009"), IsAdd = true };
     RootFilterItem _current;                  // 目前的篩選
     InstanceRoot? _sheetRoot;                 // 管理面板正在處理哪個目錄
     bool _syncing, _rebuildPending, _hooked;
@@ -97,7 +97,7 @@ public partial class InstancePickerPanel : UserControl
         foreach (var r in InstanceRoots.All)
         {
             var isActive = SamePath(r.Path, active.Path);
-            items.Add(new RootFilterItem { Label = r.Name + (isActive ? "　● 使用中" : ""), FullPath = r.Path, Root = r });
+            items.Add(new RootFilterItem { Label = r.Name + (InstanceRoots.IsLegacy(r) ? Loc.T("InstancePickerPanel.010") : "") + (isActive ? Loc.T("InstancePickerPanel.011") : ""), FullPath = r.Path, Root = r });
         }
         items.Add(_addItem);
 
@@ -128,7 +128,7 @@ public partial class InstancePickerPanel : UserControl
 
     async void AddRoot()
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "選擇（或新建）一個資料夾當作實例目錄" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Common.045") };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
@@ -136,7 +136,9 @@ public partial class InstancePickerPanel : UserControl
             LoadRoots();
             await _vm.RefreshInstancesPublicAsync();
             SelectRoot(r.Path);
-            ShowNotice($"已新增目錄「{r.Name}」。");
+            ShowNotice(InstanceRoots.IsLegacy(r)
+                ? Loc.T("InstancePickerPanel.012", r.Name)
+                : Loc.T("InstancePickerPanel.013", r.Name));
         }
         catch (Exception ex) { ShowNotice(ex.Message); }
     }
@@ -159,7 +161,7 @@ public partial class InstancePickerPanel : UserControl
         var items = new List<PickerItem>();
         foreach (var i in _vm.Instances)
         {
-            var rootPath = Path.GetDirectoryName(InstanceRoots.DirFor(i.Id)) ?? "";
+            var rootPath = InstanceRoots.RootOf(i.Id);          // 傳統目錄的版本屬於 .minecraft 本身
             if (_current.Root is not null && !SamePath(_current.Root.Path, rootPath)) continue;
             var detail = $"{i.McVersion}  ·  {i.Loader}";
             if (multi && roots.FirstOrDefault(r => SamePath(r.Path, rootPath)) is { } rt) detail += $"  ·  {rt.Name}";   // 只有多個目錄時才標出所屬目錄
@@ -171,7 +173,7 @@ public partial class InstancePickerPanel : UserControl
         InstList.SelectedItem = items.FirstOrDefault(x => x.Inst.Id == _vm.SelectedInstance?.Id);
         _syncing = false;
 
-        EmptyText.Text = _current.Root is null ? "還沒有實例，按「新增實例」建立。" : "這個目錄裡沒有實例。";
+        EmptyText.Text = _current.Root is null ? Loc.T("InstancePickerPanel.014") : Loc.T("InstancePickerPanel.015");
         EmptyText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -204,7 +206,7 @@ public partial class InstancePickerPanel : UserControl
         _sheetRoot = root;
         SheetTitle.Text = root.Name;
         SheetPath.Text = root.Path;
-        SheetUse.Visibility = SamePath(root.Path, InstanceRoots.Active.Path) ? Visibility.Collapsed : Visibility.Visible;
+        SheetUse.Visibility = SamePath(root.Path, InstanceRoots.Active.Path) || InstanceRoots.IsLegacy(root) ? Visibility.Collapsed : Visibility.Visible;   // 傳統目錄不能當「新實例的建立位置」
         SheetRemove.Visibility = InstanceRoots.IsDefault(root) ? Visibility.Collapsed : Visibility.Visible;   // 預設目錄不能移除
         SheetConfirmText.Visibility = Visibility.Collapsed;
         SheetConfirm.Visibility = Visibility.Collapsed;
@@ -223,7 +225,7 @@ public partial class InstancePickerPanel : UserControl
     void SheetUse_Click(object s, RoutedEventArgs e)
     {
         if (_sheetRoot is not { } r) return;
-        try { InstanceRoots.SetActive(r.Path); ShowNotice($"新實例會建立在「{r.Name}」。"); }   // Changed 事件會自動刷新下拉的「● 使用中」
+        try { InstanceRoots.SetActive(r.Path); ShowNotice(Loc.T("InstancePickerPanel.016", r.Name)); }   // Changed 事件會自動刷新下拉的「● 使用中」
         catch (Exception ex) { ShowNotice(ex.Message); }
         CloseSheet();
     }
@@ -232,14 +234,14 @@ public partial class InstancePickerPanel : UserControl
     {
         if (_sheetRoot is not { } r) return;
         try { Directory.CreateDirectory(r.Path); Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); }
-        catch (Exception ex) { ShowNotice("無法開啟資料夾：" + ex.Message); }
+        catch (Exception ex) { ShowNotice(Loc.T("InstancePickerPanel.017") + ex.Message); }
         CloseSheet();
     }
 
     void SheetRemove_Click(object s, RoutedEventArgs e)
     {
         if (_sheetRoot is not { } r) return;
-        SheetConfirmText.Text = $"要從清單移除「{r.Name}」嗎？\n這個目錄裡的實例會從清單消失，但檔案不會被刪除；之後可以再把同一個資料夾添加回來。";
+        SheetConfirmText.Text = Loc.T("InstancePickerPanel.018", r.Name);
         SheetConfirmText.Visibility = Visibility.Visible;
         SheetMain.Visibility = Visibility.Collapsed;
         SheetConfirm.Visibility = Visibility.Visible;
@@ -254,9 +256,9 @@ public partial class InstancePickerPanel : UserControl
             InstanceRoots.Remove(r.Path);              // 篩選的就是這個目錄時，LoadRoots 會自動回到「全部目錄」
             LoadRoots();
             await _vm.RefreshInstancesPublicAsync();
-            ShowNotice($"已從清單移除「{r.Name}」（檔案沒有被刪除）。");
+            ShowNotice(Loc.T("InstancePickerPanel.019", r.Name));
         }
-        catch (Exception ex) { ShowNotice("無法移除：" + ex.Message); }
+        catch (Exception ex) { ShowNotice(Loc.T("InstancePickerPanel.020") + ex.Message); }
     }
 
     // ---------- 小工具 ----------

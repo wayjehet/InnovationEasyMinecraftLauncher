@@ -15,7 +15,7 @@ public class InstalledRow : INotifyPropertyChanged
     public InstalledItem Item { get; set; } = null!;
     UpdateInfo? _update;
     public UpdateInfo? Update { get => _update; set { _update = value; PropertyChanged?.Invoke(this, new(nameof(UpdateText))); } }
-    public string UpdateText => _update is null ? "" : $"可更新 → {_update.VersionName}";
+    public string UpdateText => _update is null ? "" : Loc.T("ContentView.010", _update.VersionName);
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
@@ -26,7 +26,7 @@ public partial class ContentView : UserControl
     public ObservableCollection<ContentHit> Results { get; } = new();
     public ObservableCollection<InstalledRow> Installed { get; } = new();
 
-    static readonly FilterOption All = new("", "全部");
+    static readonly FilterOption All = new("", Loc.T("ContentView.011"));
     int _offset, _total;
     ModrinthQuery? _last;
     bool _loading;
@@ -36,14 +36,14 @@ public partial class ContentView : UserControl
         _inst = inst; _svc = svc;
         InitializeComponent(); DataContext = this;
         Detail.BackRequested += CloseDetail;
-        Info.Text = inst is null ? "未選擇實例（只能安裝整合包）" : $"安裝到：{inst.Name}（{inst.McVersion} / {inst.Loader}）";
+        Info.Text = inst is null ? Loc.T("ContentView.012") : Loc.T("ContentView.013", inst.Name, inst.McVersion, inst.Loader);
         SortBox.ItemsSource = new[]
         {
-            new FilterOption("relevance", "相關度"), new FilterOption("downloads", "下載數"),
-            new FilterOption("follows", "追蹤數"), new FilterOption("newest", "最新發布"), new FilterOption("updated", "最近更新"),
+            new FilterOption("relevance", Loc.T("Common.019")), new FilterOption("downloads", Loc.T("Common.020")),
+            new FilterOption("follows", Loc.T("ContentView.014")), new FilterOption("newest", Loc.T("Common.021")), new FilterOption("updated", Loc.T("Common.022")),
         };
         SortBox.SelectedIndex = 0;
-        EnvBox.ItemsSource = new[] { All, new FilterOption("client", "客戶端可用"), new FilterOption("server", "伺服器可用") };
+        EnvBox.ItemsSource = new[] { All, new FilterOption("client", Loc.T("ContentView.015")), new FilterOption("server", Loc.T("ContentView.016")) };
         EnvBox.SelectedIndex = 0;
         if (inst is not null) McBox.Items.Add(inst.McVersion);
         _ = LoadMcVersionsAsync();
@@ -102,7 +102,7 @@ public partial class ContentView : UserControl
         // 光影／資源包／模組預設鎖定實例版本；整合包預設全部（它自己會建立新實例）
         McBox.Text = kind == ContentKind.Modpack || _inst is null ? "" : _inst.McVersion;
         EnvPanel.Visibility = kind is ContentKind.Mod or ContentKind.Modpack ? Visibility.Visible : Visibility.Collapsed;
-        LoaderLabel.Text = kind == ContentKind.Shader ? "光影載入器" : "載入器";
+        LoaderLabel.Text = kind == ContentKind.Shader ? Loc.T("ContentView.017") : Loc.T("Common.014");
 
         var cats = await _svc.GetCategoriesAsync(kind);
         CategoryBox.ItemsSource = new[] { All }.Concat(cats).ToList(); CategoryBox.SelectedIndex = 0;
@@ -126,7 +126,7 @@ public partial class ContentView : UserControl
     // ---------- 搜尋 ----------
     async void Search_Click(object s, RoutedEventArgs e)
     {
-        if (_inst is null && Kind != ContentKind.Modpack) { StatusText.Text = "請先在主畫面選一個實例"; return; }
+        if (_inst is null && Kind != ContentKind.Modpack) { StatusText.Text = Loc.T("Common.023"); return; }
         Results.Clear(); _offset = 0;
         await LoadPageAsync();
     }
@@ -136,17 +136,17 @@ public partial class ContentView : UserControl
     async Task LoadPageAsync()
     {
         if (_loading) return;
-        _loading = true; StatusText.Text = "搜尋中…";
+        _loading = true; StatusText.Text = Loc.T("Common.024");
         try
         {
             var q = BuildQuery(_offset); _last = q;
             var page = await _svc.SearchAsync(q);
             foreach (var h in page.Hits) Results.Add(h);
             _offset += page.Hits.Count; _total = page.Total;
-            StatusText.Text = $"共 {_total} 個結果，已顯示 {Results.Count} 個";
+            StatusText.Text = Loc.T("ContentView.018", _total, Results.Count);
             MoreBtn.Visibility = Results.Count < _total ? Visibility.Visible : Visibility.Collapsed;
         }
-        catch (Exception ex) { StatusText.Text = "搜尋失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.025") + ex.Message; }
         finally { _loading = false; }
     }
 
@@ -155,7 +155,7 @@ public partial class ContentView : UserControl
     {
         if (ResultsList.SelectedItem is not ContentHit hit) return;
         ResultsList.SelectedItem = null; // 清掉選取，返回後可再點同一項
-        if (_svc is not IVersionSource src) { StatusText.Text = "目前的來源不支援選版本"; return; }
+        if (_svc is not IVersionSource src) { StatusText.Text = Loc.T("ContentView.019"); return; }
         MainDock.Visibility = Visibility.Collapsed;
         Detail.Visibility = Visibility.Visible;
         Motion.FadeSlideIn(Detail, 10, 200);
@@ -172,13 +172,13 @@ public partial class ContentView : UserControl
     async void Install_Click(object s, RoutedEventArgs e)
     {
         if (((FrameworkElement)s).DataContext is not ContentHit hit) return;
-        StatusText.Text = $"安裝中：{hit.Title}…";
+        StatusText.Text = Loc.T("ContentView.020", hit.Title);
         try
         {
             await _svc.InstallAsync(_inst?.Id ?? Guid.Empty, hit.ProjectId, hit.Kind);
-            StatusText.Text = hit.Kind == ContentKind.Modpack ? $"已建立新實例：{hit.Title}" : $"已安裝：{hit.Title}";
+            StatusText.Text = hit.Kind == ContentKind.Modpack ? Loc.T("Common.026", hit.Title) : Loc.T("Common.027", hit.Title);
         }
-        catch (Exception ex) { StatusText.Text = "安裝失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("Common.028") + ex.Message; }
     }
 
     // ---------- 拖放匯入（資源包 .zip／光影 .zip／模組 .jar）----------
@@ -192,7 +192,7 @@ public partial class ContentView : UserControl
     {
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
         e.Handled = true;
-        if (_inst is null) { StatusText.Text = "請先在主畫面選一個實例，再把檔案拖進來"; return; }
+        if (_inst is null) { StatusText.Text = Loc.T("ContentView.021"); return; }
         var files = (string[])e.Data.GetData(DataFormats.FileDrop)!;
         var dir = InstDir(_inst.Id);
         int ok = 0; var errors = new List<string>(); ContentKind? last = null;
@@ -205,8 +205,8 @@ public partial class ContentView : UserControl
             var r = InstalledContentService.Import(dir, kind, f);
             if (r.Ok) { ok++; last = kind; } else errors.Add(r.Message);
         }
-        foreach (var m in errors) GameLog.Append("匯入失敗：" + m);
-        var msg = (ok > 0 ? $"已加入 {ok} 個檔案。" : "") + (errors.Count > 0 ? string.Join("\n", errors) : "");
+        foreach (var m in errors) GameLog.Append(Loc.T("Common.029") + m);
+        var msg = (ok > 0 ? Loc.T("ContentView.022", ok) : "") + (errors.Count > 0 ? string.Join("\n", errors) : "");
         if (last is { } k)
         {
             foreach (ComboBoxItem it in InstKindBox.Items) if ((string)it.Tag == k.ToString()) InstKindBox.SelectedItem = it;
@@ -228,25 +228,25 @@ public partial class ContentView : UserControl
     void ReloadInstalled()
     {
         Installed.Clear(); UpdateAllBtn.IsEnabled = false;
-        if (_inst is null) { StatusText.Text = "未選擇實例"; return; }
+        if (_inst is null) { StatusText.Text = Loc.T("ContentView.023"); return; }
         var items = InstalledContentService.List(InstDir(_inst.Id), InstKind);
         foreach (var it in items) Installed.Add(new InstalledRow { Item = it });
-        StatusText.Text = $"共 {items.Count} 個檔案（取消勾選＝停用，不會刪除）";
+        StatusText.Text = Loc.T("ContentView.024", items.Count);
     }
 
     void ToggleInstalled_Click(object s, RoutedEventArgs e)
     {
         if (((FrameworkElement)s).DataContext is not InstalledRow row) return;
         try { InstalledContentService.SetEnabled(row.Item, ((CheckBox)s).IsChecked == true); }
-        catch (Exception ex) { StatusText.Text = "切換失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("ContentView.025") + ex.Message; }
         ReloadInstalled();
     }
 
     async void DeleteInstalled_Click(object s, RoutedEventArgs e)
     {
         if (((FrameworkElement)s).DataContext is not InstalledRow row) return;
-        if (!await Dialogs.ConfirmAsync("刪除", $"確定刪除「{row.Item.DisplayName}」？", "刪除")) return;
-        try { InstalledContentService.Delete(row.Item); } catch (Exception ex) { StatusText.Text = "刪除失敗：" + ex.Message; }
+        if (!await Dialogs.ConfirmAsync(Loc.T("Common.007"), Loc.T("ContentView.026", row.Item.DisplayName), Loc.T("Common.007"))) return;
+        try { InstalledContentService.Delete(row.Item); } catch (Exception ex) { StatusText.Text = Loc.T("Common.008") + ex.Message; }
         ReloadInstalled();
     }
 
@@ -261,16 +261,16 @@ public partial class ContentView : UserControl
     async void CheckUpdates_Click(object s, RoutedEventArgs e)
     {
         if (_inst is null) return;
-        StatusText.Text = "檢查更新中…（只比對正式版）";
+        StatusText.Text = Loc.T("ContentView.027");
         try
         {
             var ups = await _svc.CheckUpdatesAsync(_inst.Id, InstKind);
             var map = ups.ToDictionary(u => u.OldPath, StringComparer.OrdinalIgnoreCase);
             foreach (var r in Installed) r.Update = map.TryGetValue(r.Item.Path, out var u) ? u : null;
             UpdateAllBtn.IsEnabled = ups.Count > 0;
-            StatusText.Text = ups.Count == 0 ? "全部都是最新版" : $"有 {ups.Count} 個可更新";
+            StatusText.Text = ups.Count == 0 ? Loc.T("ContentView.028") : Loc.T("ContentView.029", ups.Count);
         }
-        catch (Exception ex) { StatusText.Text = "檢查失敗：" + ex.Message; }
+        catch (Exception ex) { StatusText.Text = Loc.T("ContentView.030") + ex.Message; }
     }
 
     async void UpdateAll_Click(object s, RoutedEventArgs e)
@@ -279,11 +279,11 @@ public partial class ContentView : UserControl
         int ok = 0; var fail = new List<string>();
         foreach (var u in todo)
         {
-            StatusText.Text = $"更新中 {ok + fail.Count + 1}/{todo.Count}：{u.NewFileName}";
+            StatusText.Text = Loc.T("ContentView.031", ok + fail.Count + 1, todo.Count, u.NewFileName);
             try { await _svc.ApplyUpdateAsync(u); ok++; }
             catch (Exception ex) { fail.Add($"{u.NewFileName}（{ex.Message}）"); }
         }
         ReloadInstalled();
-        StatusText.Text = fail.Count == 0 ? $"已更新 {ok} 個" : $"已更新 {ok} 個，失敗 {fail.Count}：{string.Join("；", fail)}";
+        StatusText.Text = fail.Count == 0 ? Loc.T("ContentView.032", ok) : Loc.T("ContentView.033", ok, fail.Count, string.Join("；", fail));
     }
 }

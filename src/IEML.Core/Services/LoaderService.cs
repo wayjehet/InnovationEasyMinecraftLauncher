@@ -20,7 +20,7 @@ public static class LoaderService
         LoaderType.Quilt => InstallProfile(cfg, dir, "https://meta.quiltmc.org/v3/versions/loader", ct),
         LoaderType.NeoForge => InstallNeoForge(cfg, dir, progress, ct),
         LoaderType.Forge => InstallForge(cfg, dir, progress, ct),
-        _ => throw new NotSupportedException("原版不需要載入器")
+        _ => throw new NotSupportedException(Loc.T("LoaderService.001"))
     };
 
     // ---------- Fabric / Quilt ----------
@@ -39,7 +39,7 @@ public static class LoaderService
                 bool isStable = l.TryGetProperty("stable", out var st) ? st.GetBoolean() : !(v?.Contains('-') ?? true);
                 if (isStable) { stable = v; break; }
             }
-            loaderVer = stable ?? first ?? throw new InvalidOperationException($"{cfg.McVersion} 沒有可用的 {cfg.Loader} 版本");
+            loaderVer = stable ?? first ?? throw new InvalidOperationException(Loc.T("LoaderService.002", cfg.McVersion, cfg.Loader));
         }
         var profile = await Http.GetStringAsync($"{meta}/{cfg.McVersion}/{loaderVer}/profile/json", ct);
         using var pd = JsonDocument.Parse(profile);
@@ -82,7 +82,7 @@ public static class LoaderService
                 file = $"neoforge-{ver}-installer.jar";
             }
             await RunInstaller(url, file, dir, cfg, progress, ct);
-            id = FindVersionId(dir, ver) ?? throw new InvalidOperationException("NeoForge 安裝完成，但找不到版本資料夾（請看 loader-install.log）");
+            id = FindVersionId(dir, ver) ?? throw new InvalidOperationException(Loc.T("LoaderService.003"));
         }
         cfg.LoaderVersion = ver;
         return id;
@@ -92,7 +92,7 @@ public static class LoaderService
     {
         var p = mc.Split('.');
         if (p.Length < 2 || p[0] != "1" || !int.TryParse(p[1], out var a))
-            throw new NotSupportedException($"NeoForge 不支援版本 {mc}");
+            throw new NotSupportedException(Loc.T("LoaderService.004", mc));
         int b = p.Length > 2 && int.TryParse(p[2], out var bb) ? bb : 0;
 
         if (IsLegacyNeoForge(mc))
@@ -104,17 +104,17 @@ public static class LoaderService
                 .Where(v => v.StartsWith(pre)).Select(v => v[pre.Length..]).ToList();
             var stableL = allL.Where(v => !v.Contains('-')).ToList();
             return Newest(stableL.Count > 0 ? stableL : allL)
-                   ?? throw new InvalidOperationException($"找不到適用於 {mc} 的 NeoForge 版本");
+                   ?? throw new InvalidOperationException(Loc.T("LoaderService.005", mc));
         }
 
         // 新命名：MC 1.A.B -> "A.B.<build>"（B 沒有時為 0）。只有 1.20.2 以上使用這個 artifact。
-        if (a < 20 || (a == 20 && b < 2)) throw new NotSupportedException("NeoForge 只支援 Minecraft 1.20.1 與 1.20.2 以上");
+        if (a < 20 || (a == 20 && b < 2)) throw new NotSupportedException(Loc.T("LoaderService.006"));
         var prefix = $"{a}.{b}.";
         var xml = XDocument.Parse(await Http.GetStringAsync("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml", ct));
         var all = xml.Descendants("versions").Elements("version").Select(x => x.Value).Where(v => v.StartsWith(prefix)).ToList();
         var stable = all.Where(v => !v.Contains('-')).ToList();
         return Newest(stable.Count > 0 ? stable : all)
-               ?? throw new InvalidOperationException($"找不到適用於 {mc} 的 NeoForge 版本");
+               ?? throw new InvalidOperationException(Loc.T("LoaderService.005", mc));
     }
 
     static string? Newest(IEnumerable<string> versions)
@@ -146,7 +146,7 @@ public static class LoaderService
             var promos = doc.RootElement.GetProperty("promos");
             ver = promos.TryGetProperty($"{cfg.McVersion}-recommended", out var r) ? r.GetString()
                 : promos.TryGetProperty($"{cfg.McVersion}-latest", out var l) ? l.GetString() : null;
-            if (ver == null) throw new InvalidOperationException($"找不到適用於 {cfg.McVersion} 的 Forge 版本");
+            if (ver == null) throw new InvalidOperationException(Loc.T("LoaderService.007", cfg.McVersion));
         }
         var id = FindVersionId(dir, ver);
         if (id == null)
@@ -154,7 +154,7 @@ public static class LoaderService
             var full = $"{cfg.McVersion}-{ver}";
             var url = $"https://maven.minecraftforge.net/net/minecraftforge/forge/{full}/forge-{full}-installer.jar";
             await RunInstaller(url, $"forge-{full}-installer.jar", dir, cfg, progress, ct);
-            id = FindVersionId(dir, ver) ?? throw new InvalidOperationException("Forge 安裝完成，但找不到版本資料夾（請看 loader-install.log）");
+            id = FindVersionId(dir, ver) ?? throw new InvalidOperationException(Loc.T("LoaderService.008"));
         }
         cfg.LoaderVersion = ver;
         return id;
@@ -199,7 +199,7 @@ public static class LoaderService
         var jar = Path.Combine(AppPaths.Tools, fileName);
         if (!File.Exists(jar))
         {
-            progress?.Report(("下載載入器安裝程式", 0));
+            progress?.Report((Loc.T("LoaderService.009"), 0));
             using var res = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
             res.EnsureSuccessStatusCode();
             var tmp = jar + ".part";
@@ -227,12 +227,12 @@ public static class LoaderService
         {
             if (e.Data == null) return;
             lock (log) log.AppendLine(e.Data);
-            progress?.Report(("安裝載入器：" + (e.Data.Length > 60 ? e.Data[..60] : e.Data), 0));
+            progress?.Report((Loc.T("LoaderService.010") + (e.Data.Length > 60 ? e.Data[..60] : e.Data), 0));
         }
         proc.OutputDataReceived += OnLine; proc.ErrorDataReceived += OnLine;
 
         try { proc.Start(); }
-        catch (Exception ex) { throw new InvalidOperationException($"無法執行 Java（{java}）：{ex.Message}。請在實例設置指定 Java 路徑。"); }
+        catch (Exception ex) { throw new InvalidOperationException(Loc.T("LoaderService.011", java, ex.Message)); }
         proc.BeginOutputReadLine(); proc.BeginErrorReadLine();
         await proc.WaitForExitAsync(ct);
 
@@ -241,7 +241,7 @@ public static class LoaderService
         if (proc.ExitCode != 0)
         {
             var tail = string.Join('\n', text.Split('\n').TakeLast(12));
-            throw new InvalidOperationException($"載入器安裝失敗（exit {proc.ExitCode}）。完整記錄：{dir}\\loader-install.log\n{tail}");
+            throw new InvalidOperationException(Loc.T("LoaderService.012", proc.ExitCode, dir, tail));
         }
     }
 }

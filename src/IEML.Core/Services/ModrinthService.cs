@@ -68,19 +68,19 @@ public partial class ModrinthService : IModrinthService
     // ---------- 篩選選項（分類／載入器）----------
     static readonly Dictionary<string, string> CatZh = new()
     {
-        ["adventure"] = "冒險", ["cursed"] = "詭異", ["decoration"] = "裝飾", ["economy"] = "經濟", ["equipment"] = "裝備",
-        ["food"] = "食物", ["game-mechanics"] = "遊戲機制", ["library"] = "前置庫", ["magic"] = "魔法", ["management"] = "管理",
-        ["minigame"] = "小遊戲", ["mobs"] = "生物", ["optimization"] = "優化", ["social"] = "社交", ["storage"] = "儲存",
-        ["technology"] = "科技", ["transportation"] = "運輸", ["utility"] = "實用", ["worldgen"] = "世界生成",
-        ["challenging"] = "高難度", ["combat"] = "戰鬥", ["kitchen-sink"] = "大雜燴", ["lightweight"] = "輕量",
-        ["multiplayer"] = "多人", ["quests"] = "任務",
-        ["cartoon"] = "卡通", ["fantasy"] = "奇幻", ["realistic"] = "寫實", ["semi-realistic"] = "半寫實", ["vanilla-like"] = "原版風",
-        ["atmosphere"] = "氛圍", ["bloom"] = "泛光", ["colored-lighting"] = "彩色光源", ["foliage"] = "植被", ["path-tracing"] = "路徑追蹤",
-        ["pbr"] = "PBR", ["reflections"] = "反射", ["shadows"] = "陰影", ["potato"] = "低配", ["low"] = "低效能需求",
-        ["medium"] = "中效能需求", ["high"] = "高效能需求", ["screenshot"] = "截圖用",
-        ["blocks"] = "方塊", ["core-shaders"] = "核心著色器", ["entities"] = "實體", ["environment"] = "環境", ["gui"] = "介面",
-        ["items"] = "物品", ["locale"] = "語言", ["modded"] = "模組適配", ["audio"] = "音效", ["fonts"] = "字型", ["models"] = "模型",
-        ["simplistic"] = "簡約", ["themed"] = "主題", ["tweaks"] = "微調", ["vanilla"] = "原版",
+        ["adventure"] = Loc.T("ModrinthService.001"), ["cursed"] = Loc.T("ModrinthService.002"), ["decoration"] = Loc.T("ModrinthService.003"), ["economy"] = Loc.T("ModrinthService.004"), ["equipment"] = Loc.T("ModrinthService.005"),
+        ["food"] = Loc.T("ModrinthService.006"), ["game-mechanics"] = Loc.T("ModrinthService.007"), ["library"] = Loc.T("ModrinthService.008"), ["magic"] = Loc.T("ModrinthService.009"), ["management"] = Loc.T("ModrinthService.010"),
+        ["minigame"] = Loc.T("ModrinthService.011"), ["mobs"] = Loc.T("ModrinthService.012"), ["optimization"] = Loc.T("ModrinthService.013"), ["social"] = Loc.T("ModrinthService.014"), ["storage"] = Loc.T("Common.056"),
+        ["technology"] = Loc.T("ModrinthService.015"), ["transportation"] = Loc.T("ModrinthService.016"), ["utility"] = Loc.T("ModrinthService.017"), ["worldgen"] = Loc.T("ModrinthService.018"),
+        ["challenging"] = Loc.T("ModrinthService.019"), ["combat"] = Loc.T("ModrinthService.020"), ["kitchen-sink"] = Loc.T("ModrinthService.021"), ["lightweight"] = Loc.T("ModrinthService.022"),
+        ["multiplayer"] = Loc.T("ModrinthService.023"), ["quests"] = Loc.T("ModrinthService.024"),
+        ["cartoon"] = Loc.T("ModrinthService.025"), ["fantasy"] = Loc.T("ModrinthService.026"), ["realistic"] = Loc.T("ModrinthService.027"), ["semi-realistic"] = Loc.T("ModrinthService.028"), ["vanilla-like"] = Loc.T("ModrinthService.029"),
+        ["atmosphere"] = Loc.T("ModrinthService.030"), ["bloom"] = Loc.T("ModrinthService.031"), ["colored-lighting"] = Loc.T("ModrinthService.032"), ["foliage"] = Loc.T("ModrinthService.033"), ["path-tracing"] = Loc.T("ModrinthService.034"),
+        ["pbr"] = "PBR", ["reflections"] = Loc.T("ModrinthService.035"), ["shadows"] = Loc.T("ModrinthService.036"), ["potato"] = Loc.T("ModrinthService.037"), ["low"] = Loc.T("ModrinthService.038"),
+        ["medium"] = Loc.T("ModrinthService.039"), ["high"] = Loc.T("ModrinthService.040"), ["screenshot"] = Loc.T("ModrinthService.041"),
+        ["blocks"] = Loc.T("ModrinthService.042"), ["core-shaders"] = Loc.T("ModrinthService.043"), ["entities"] = Loc.T("ModrinthService.044"), ["environment"] = Loc.T("ModrinthService.045"), ["gui"] = Loc.T("ModrinthService.046"),
+        ["items"] = Loc.T("ModrinthService.047"), ["locale"] = Loc.T("ModrinthService.048"), ["modded"] = Loc.T("ModrinthService.049"), ["audio"] = Loc.T("ModrinthService.050"), ["fonts"] = Loc.T("ModrinthService.051"), ["models"] = Loc.T("ModrinthService.052"),
+        ["simplistic"] = Loc.T("ModrinthService.053"), ["themed"] = Loc.T("ModrinthService.054"), ["tweaks"] = Loc.T("ModrinthService.055"), ["vanilla"] = Loc.T("Common.043"),
         ["fabric"] = "Fabric", ["forge"] = "Forge", ["neoforge"] = "NeoForge", ["quilt"] = "Quilt",
         ["iris"] = "Iris", ["optifine"] = "OptiFine", ["canvas"] = "Canvas",
     };
@@ -127,7 +127,7 @@ public partial class ModrinthService : IModrinthService
     public async Task InstallAsync(Guid instanceId, string projectId, ContentKind kind, CancellationToken ct = default)
     {
         if (kind == ContentKind.Modpack) { await InstallModpackAsync(projectId, ct); return; }
-        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException("找不到實例");
+        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException(Loc.T("Common.096"));
         var loader = kind == ContentKind.Mod && cfg.Loader != LoaderType.Vanilla ? LoaderName(cfg.Loader) : null;
         var dir = Path.Combine(_instances.GetInstanceDir(instanceId), FolderFor(kind));
         Directory.CreateDirectory(dir);
@@ -151,7 +151,7 @@ public partial class ModrinthService : IModrinthService
             var q = $"project/{projectId}/version?game_versions={Uri.EscapeDataString(JsonSerializer.Serialize(new[] { mc }))}";
             if (loader != null) q += $"&loaders={Uri.EscapeDataString(JsonSerializer.Serialize(new[] { loader }))}";
             doc = await GetJson(q, ct);
-            if (doc.RootElement.GetArrayLength() == 0) { doc.Dispose(); throw new InvalidOperationException($"找不到適用於 {mc} 的版本（{projectId}）"); }
+            if (doc.RootElement.GetArrayLength() == 0) { doc.Dispose(); throw new InvalidOperationException(Loc.T("ModrinthService.056", mc, projectId)); }
             ver = PickVersion(doc.RootElement);
         }
         using var keepDoc = doc;
@@ -181,7 +181,7 @@ public partial class ModrinthService : IModrinthService
     static async Task DownloadAsync(string url, string dest, string? sha1, CancellationToken ct)
     {
         var name = Path.GetFileName(dest);
-        if (string.IsNullOrEmpty(sha1)) throw new InvalidDataException($"{name} 沒有檢查碼可驗證，已拒絕下載。");
+        if (string.IsNullOrEmpty(sha1)) throw new InvalidDataException(Loc.T("ModrinthService.057", name));
         var uri = new Uri(url); DownloadPolicy.Require(uri);
         sha1 = sha1.ToLowerInvariant();
         if (File.Exists(dest) && Sha1Of(dest) == sha1) return;
@@ -193,7 +193,7 @@ public partial class ModrinthService : IModrinthService
             res.EnsureSuccessStatusCode();
             DownloadPolicy.Require(res.RequestMessage?.RequestUri ?? uri);
             await using (var fs = File.Create(part)) await res.Content.CopyToAsync(fs, ct);
-            if (Sha1Of(part) != sha1) throw new InvalidDataException($"檢查碼不符，已刪除：{name}");
+            if (Sha1Of(part) != sha1) throw new InvalidDataException(Loc.T("Common.100", name));
             File.Move(part, dest, true);
         }
         catch { try { if (File.Exists(part)) File.Delete(part); } catch { } throw; }
@@ -211,7 +211,7 @@ public partial class ModrinthService : IModrinthService
     public async Task<IReadOnlyList<UpdateInfo>> CheckUpdatesAsync(Guid instanceId, ContentKind kind, CancellationToken ct = default)
     {
         if (kind == ContentKind.Modpack) return Array.Empty<UpdateInfo>();
-        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException("找不到實例");
+        var cfg = await _instances.GetAsync(instanceId) ?? throw new InvalidOperationException(Loc.T("Common.096"));
         var dir = Path.Combine(_instances.GetInstanceDir(instanceId), FolderFor(kind));
         if (!Directory.Exists(dir)) return Array.Empty<UpdateInfo>();
 
@@ -272,7 +272,7 @@ public partial class ModrinthService : IModrinthService
         string? packSha1 = null;
         using (var vers = await GetJson($"project/{projectId}/version", ct))
         {
-            if (vers.RootElement.GetArrayLength() == 0) throw new InvalidOperationException("此整合包沒有可下載的版本");
+            if (vers.RootElement.GetArrayLength() == 0) throw new InvalidOperationException(Loc.T("ModrinthService.058"));
             var files = PickVersion(vers.RootElement).GetProperty("files");
             var f = files.EnumerateArray().FirstOrDefault(x => x.GetProperty("primary").GetBoolean());
             if (f.ValueKind == JsonValueKind.Undefined) f = files[0];
@@ -296,7 +296,7 @@ public partial class ModrinthService : IModrinthService
         try
         {
             using var zip = ZipFile.OpenRead(mrpackPath);
-            var idxEntry = zip.GetEntry("modrinth.index.json") ?? throw new InvalidDataException("不是有效的 .mrpack");
+            var idxEntry = zip.GetEntry("modrinth.index.json") ?? throw new InvalidDataException(Loc.T("ModrinthService.059"));
             using var idx = JsonDocument.Parse(idxEntry.Open());
             var root = idx.RootElement;
 
@@ -315,7 +315,7 @@ public partial class ModrinthService : IModrinthService
             string Safe(string rel)
             {
                 var full = Path.GetFullPath(Path.Combine(dir, rel));
-                if (!full.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException("整合包含有不安全的路徑：" + rel);
+                if (!full.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException(Loc.T("Common.099") + rel);
                 return full;
             }
 

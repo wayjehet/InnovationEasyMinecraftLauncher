@@ -27,6 +27,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using IEML.Core.Services;
 
 namespace IEML.Core.Plugins;
 
@@ -48,19 +49,19 @@ public sealed class PinDecl
 
     public string? Validate(IReadOnlyCollection<string> reservedTitles)
     {
-        if (!IdRx.IsMatch(Id)) return $"pin id 格式不正確：{Id}";
-        if (!PageRx.IsMatch(Page)) return $"pin「{Id}」的 page 格式不正確";
-        if (!AllowedSlots.Contains(Slot)) return $"pin「{Id}」的 slot 不支援：{Slot}";
+        if (!IdRx.IsMatch(Id)) return Loc.T("PluginContrib.001", Id);
+        if (!PageRx.IsMatch(Page)) return Loc.T("PluginContrib.002", Id);
+        if (!AllowedSlots.Contains(Slot)) return Loc.T("PluginContrib.003", Id, Slot);
 
         if (Title.Length is < 1 or > 20 || Title != Title.Trim() || !TextSafety.IsSafe(Title, allowEmojiJoiner: false))
-            return $"pin「{Id}」的 title 必須是 1–20 字、前後不能有空白、不能含控制或隱形字元";
+            return Loc.T("PluginContrib.004", Id);
         if (reservedTitles.Any(r => string.Equals(r.Trim(), Title, StringComparison.OrdinalIgnoreCase)))
-            return $"pin「{Id}」的 title 與內建項目同名：{Title}";
+            return Loc.T("PluginContrib.005", Id, Title);
 
         if (Icon.Length > 0)
         {
             if (Icon.Length > 16 || new StringInfo(Icon).LengthInTextElements > 2 || !TextSafety.IsSafe(Icon, allowEmojiJoiner: true))
-                return $"pin「{Id}」的 icon 只能是 1–2 個字元或表情符號";
+                return Loc.T("PluginContrib.006", Id);
         }
         return null;
     }
@@ -79,16 +80,16 @@ public sealed class ContribDecl
     public string? Validate(int apiVersion, IReadOnlyCollection<string> permissions, IReadOnlyCollection<string> reservedTitles)
     {
         if (Pins.Count == 0) return null;
-        if (apiVersion < 2) return "contributes 需要 apiVersion ≥ 2";
-        if (!permissions.Contains("ui.page")) return "釘選頁面需要宣告 ui.page 權限";
-        if (Pins.Count > MaxPinsPerPlugin) return $"每個插件最多釘選 {MaxPinsPerPlugin} 個入口";
+        if (apiVersion < 2) return Loc.T("PluginContrib.007");
+        if (!permissions.Contains("ui.page")) return Loc.T("PluginContrib.008");
+        if (Pins.Count > MaxPinsPerPlugin) return Loc.T("PluginContrib.009", MaxPinsPerPlugin);
 
         var seen = new HashSet<string>();
         foreach (var p in Pins)
         {
             var err = p.Validate(reservedTitles);
             if (err is not null) return err;
-            if (!seen.Add(p.Id)) return $"pin id 重複：{p.Id}";
+            if (!seen.Add(p.Id)) return Loc.T("PluginContrib.010", p.Id);
         }
         return null;
     }
@@ -184,11 +185,11 @@ public static class PinResolver
             foreach (var pin in p.Contrib.Pins.OrderBy(x => x.Id, StringComparer.Ordinal))
             {
                 string? why =
-                    !p.Enabled ? "插件未啟用"
-                    : !p.Granted.Contains("ui.page") ? "尚未授權 ui.page"
-                    : !p.Approvals.ContainsKey(pin.Id) ? "尚未核准釘選"
-                    : !PinPolicy.IsApproved(p.Approvals, pin) ? "內容已變更，需要重新核准"
-                    : !pageExists(p.PluginId, pin.Page) ? "頁面尚未註冊"
+                    !p.Enabled ? Loc.T("Common.094")
+                    : !p.Granted.Contains("ui.page") ? Loc.T("PluginContrib.011")
+                    : !p.Approvals.ContainsKey(pin.Id) ? Loc.T("PluginContrib.012")
+                    : !PinPolicy.IsApproved(p.Approvals, pin) ? Loc.T("PluginContrib.013")
+                    : !pageExists(p.PluginId, pin.Page) ? Loc.T("PluginContrib.014")
                     : null;
 
                 if (why is not null) { result.Pending.Add(new PendingPin(p.PluginId, pin.Id, pin.Title, why)); continue; }
@@ -201,7 +202,7 @@ public static class PinResolver
         foreach (var c in candidates)
         {
             if (result.Visible.Count < MaxVisible) result.Visible.Add(c);
-            else result.Pending.Add(new PendingPin(c.PluginId, c.PinId, c.Title, $"超過「更多」頁上限（{MaxVisible} 個）"));
+            else result.Pending.Add(new PendingPin(c.PluginId, c.PinId, c.Title, Loc.T("PluginContrib.015", MaxVisible)));
         }
         return result;
     }

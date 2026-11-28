@@ -10,7 +10,7 @@ public enum JavaSource { Manual, Local, Downloaded }
 public record JavaInstall(string Path, int Major, string Description);
 public record JavaResolution(string Path, int Major, JavaSource Source)
 {
-    public string SourceText => Source switch { JavaSource.Manual => "手動指定", JavaSource.Local => "本機", _ => "已下載" };
+    public string SourceText => Source switch { JavaSource.Manual => Loc.T("JavaService.001"), JavaSource.Local => Loc.T("JavaService.002"), _ => Loc.T("JavaService.003") };
 }
 
 /// Java 管理。選擇順序（使用者指定）：
@@ -226,11 +226,11 @@ public sealed class JavaService
         var dir = Path.Combine(DownloadRoot, major.ToString());
         try
         {
-            progress?.Report(($"下載 Java {major}", 0));
+            progress?.Report((Loc.T("JavaService.004", major), 0));
             using (var res = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
             {
                 if (!res.IsSuccessStatusCode)
-                    throw new InvalidOperationException($"下載 Java {major} 失敗（HTTP {(int)res.StatusCode}）。可在實例設置手動指定 Java 路徑。");
+                    throw new InvalidOperationException(Loc.T("JavaService.005", major, (int)res.StatusCode));
                 var total = res.Content.Headers.ContentLength;
                 await using var net = await res.Content.ReadAsStreamAsync(ct);
                 await using var fs = File.Create(zip);
@@ -239,10 +239,10 @@ public sealed class JavaService
                 {
                     await fs.WriteAsync(buf.AsMemory(0, n), ct);
                     done += n;
-                    if (total > 0) progress?.Report(($"下載 Java {major}", 100.0 * done / total.Value));
+                    if (total > 0) progress?.Report((Loc.T("JavaService.004", major), 100.0 * done / total.Value));
                 }
             }
-            progress?.Report(($"解壓縮 Java {major}", 100));
+            progress?.Report((Loc.T("JavaService.006", major), 100));
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
             ZipFile.ExtractToDirectory(zip, tmp);
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
@@ -253,6 +253,6 @@ public sealed class JavaService
             try { if (File.Exists(zip)) File.Delete(zip); } catch { }
             try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { }
         }
-        return FindDownloaded(major) ?? throw new InvalidOperationException("Java 解壓縮後找不到 java.exe。");
+        return FindDownloaded(major) ?? throw new InvalidOperationException(Loc.T("JavaService.007"));
     }
 }

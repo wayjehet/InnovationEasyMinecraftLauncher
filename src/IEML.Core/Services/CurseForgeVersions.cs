@@ -99,7 +99,7 @@ public partial class CurseForgeService : IVersionSource
             return warnings;
         }
 
-        var cfg = target ?? throw new InvalidOperationException("請先選一個實例");
+        var cfg = target ?? throw new InvalidOperationException(Loc.T("CurseForgeVersions.001"));
         var dir = Path.GetFullPath(Path.Combine(_instances.GetInstanceDir(cfg.Id), FolderFor(hit.Kind)));
         Directory.CreateDirectory(dir);
 
@@ -117,18 +117,18 @@ public partial class CurseForgeService : IVersionSource
         {
             if (!int.TryParse(o, out var oid)) continue;
             try { await InstallProjectAsync(oid, ContentKind.Mod, cfg, dir, seen, 1, installed, null, ct, pinnedVersions); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add($"可選前置 {o} 沒有安裝：{ex.Message}"); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add(Loc.T("Common.101", o, ex.Message)); }
         }
 
         var fileName = Path.GetFileName(Str(f, "fileName") ?? $"{fileId}.jar");
         var url = Str(f, "downloadUrl") ?? await GetDownloadUrl(projectId, fileId, ct)
-            ?? throw new InvalidOperationException($"「{fileName}」作者不開放第三方啟動器下載，請到 CurseForge 網站手動下載後放進 {Path.GetFileName(dir)} 資料夾。");
+            ?? throw new InvalidOperationException(Loc.T("CurseForgeVersions.002", fileName, Path.GetFileName(dir)));
         var dest = Path.GetFullPath(Path.Combine(dir, fileName));
-        if (!dest.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException("不安全的檔名：" + fileName);
+        if (!dest.StartsWith(dir + Path.DirectorySeparatorChar)) throw new InvalidDataException(Loc.T("Common.098") + fileName);
         await DownloadVerifiedAsync(url, dest, HashOf(f), ct);
 
         try { await RemoveOtherFilesAsync(projectId, dir, fileName, ct); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add("新版本已裝好，但沒能清理同模組的舊版本檔案（請到資料夾確認）：" + ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { warnings.Add(Loc.T("Common.102") + ex.Message); }
         return warnings;
     }
 

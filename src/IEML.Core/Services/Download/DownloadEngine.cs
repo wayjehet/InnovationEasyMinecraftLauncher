@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using IEML.Core.Services;
 namespace IEML.Core.Services.Download;
 
 internal sealed class DownloadHttpException : Exception
@@ -52,7 +53,7 @@ internal static class DownloadEngine
         if (res.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
         {
             File.Delete(part);   // bad resume point -> next attempt starts clean
-            throw new IOException("續傳位置無效，重新下載");
+            throw new IOException(Loc.T("DownloadEngine.001"));
         }
         if (!res.IsSuccessStatusCode)
         {
@@ -83,7 +84,7 @@ internal static class DownloadEngine
                 int n;
                 try { n = await src.ReadAsync(buf, stall.Token); }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-                { throw new IOException("下載逾時（長時間沒有資料）"); }
+                { throw new IOException(Loc.T("DownloadEngine.002")); }
                 if (n == 0) break;
                 await fs.WriteAsync(buf.AsMemory(0, n), ct);
                 done += n;
@@ -97,11 +98,11 @@ internal static class DownloadEngine
         }
         t.BytesDone = done; t.SpeedBps = 0;
 
-        if (t.BytesTotal > 0 && done != t.BytesTotal) throw new IOException("下載不完整");   // retry resumes from .part
+        if (t.BytesTotal > 0 && done != t.BytesTotal) throw new IOException(Loc.T("DownloadEngine.003"));   // retry resumes from .part
         if (t.Sha1 != null && Sha1Of(part) != t.Sha1.ToLowerInvariant())
         {
             File.Delete(part);
-            throw new InvalidDataException("檢查碼不符");
+            throw new InvalidDataException(Loc.T("Common.103"));
         }
         File.Move(part, dest, true);
     }

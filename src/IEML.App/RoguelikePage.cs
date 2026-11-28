@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using IEML.Core.Models;
+using IEML.Core.Services;
 namespace IEML.App;
 
 /// 像素小圖：8×8 字元圖＋調色盤 → 凍結的 BitmapSource（沒有在調色盤裡的字元＝透明）。
@@ -219,7 +220,7 @@ public class RoguelikePage : UserControl
 
         var hint = new TextBlock
         {
-            Text = "WASD／方向鍵移動，自動瞄準射擊　P＝暫停　R＝重來　每波結束可買強化",
+            Text = Loc.T("RoguelikePage.001"),
             Foreground = _muted, FontSize = 11, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap
         };
         DockPanel.SetDock(hint, Dock.Bottom);
@@ -305,8 +306,8 @@ public class RoguelikePage : UserControl
     {
         _hpFill.Width = HpBarWidth * Math.Clamp(_g.Hp / _g.MaxHp, 0, 1);
         _hpText.Text = $"{Math.Ceiling(_g.Hp)} / {_g.MaxHp}";
-        string time = _g.IsBossWave ? "擊敗凋零骷髏王！" : $"剩餘 {Math.Ceiling(_g.TimeLeft)} 秒";
-        _info.Text = $"第 {_g.Wave}／{RoguelikeGame.LastWave} 波　{(_paused ? "【已暫停】" : time)}　材料 {_g.Materials}　擊殺 {_g.Kills}";
+        string time = _g.IsBossWave ? Loc.T("RoguelikePage.002") : Loc.T("RoguelikePage.003", Math.Ceiling(_g.TimeLeft));
+        _info.Text = Loc.T("RoguelikePage.004", _g.Wave, RoguelikeGame.LastWave, (_paused ? Loc.T("RoguelikePage.018") : time), _g.Materials, _g.Kills);
     }
 
     void ApplyState()
@@ -321,13 +322,13 @@ public class RoguelikePage : UserControl
     {
         bool won = _g.State == RState.Won;
         var p = new StackPanel();
-        p.Children.Add(new TextBlock { Text = won ? "你征服了地城！" : "你倒下了……", FontSize = 26, FontWeight = FontWeights.Bold, Foreground = won ? Brushes.Gold : Brushes.IndianRed, HorizontalAlignment = HorizontalAlignment.Center });
+        p.Children.Add(new TextBlock { Text = won ? Loc.T("RoguelikePage.005") : Loc.T("RoguelikePage.006"), FontSize = 26, FontWeight = FontWeights.Bold, Foreground = won ? Brushes.Gold : Brushes.IndianRed, HorizontalAlignment = HorizontalAlignment.Center });
         p.Children.Add(new TextBlock
         {
-            Text = $"撐到第 {_g.Wave} 波　擊殺 {_g.Kills}　（本次最高 第 {RoguelikeGame.Best} 波）",
+            Text = Loc.T("RoguelikePage.007", _g.Wave, _g.Kills, RoguelikeGame.Best),
             Foreground = _text, Margin = new Thickness(0, 10, 0, 14), HorizontalAlignment = HorizontalAlignment.Center
         });
-        var again = new Button { Content = "再來一次", Height = 34, MinWidth = 120, Focusable = false };
+        var again = new Button { Content = Loc.T("RoguelikePage.008"), Height = 34, MinWidth = 120, Focusable = false };
         again.Click += (_, _) => { Restart(); Focus(); };
         p.Children.Add(again);
         _end.Child = p;
@@ -336,15 +337,15 @@ public class RoguelikePage : UserControl
     void BuildShop()
     {
         var p = new StackPanel();
-        p.Children.Add(new TextBlock { Text = $"第 {_g.Wave} 波結束　·　商店", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = _text });
-        p.Children.Add(new TextBlock { Text = $"材料 {_g.Materials}　（生命已回復一部分）", Foreground = _muted, Margin = new Thickness(0, 2, 0, 10) });
+        p.Children.Add(new TextBlock { Text = Loc.T("RoguelikePage.009", _g.Wave), FontSize = 18, FontWeight = FontWeights.Bold, Foreground = _text });
+        p.Children.Add(new TextBlock { Text = Loc.T("RoguelikePage.010", _g.Materials), Foreground = _muted, Margin = new Thickness(0, 2, 0, 10) });
 
         for (int i = 0; i < _g.Offers.Count; i++)
         {
             int idx = i; var item = _g.Offers[i];
             bool afford = _g.Materials >= item.Cost;
             var label = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
-            label.Children.Add(new TextBlock { Text = item.Sold ? $"{item.Name}（已購買）" : $"{item.Name}　{item.Cost} 材料", FontWeight = FontWeights.Bold, Foreground = _text });
+            label.Children.Add(new TextBlock { Text = item.Sold ? Loc.T("RoguelikePage.011", item.Name) : Loc.T("RoguelikePage.012", item.Name, item.Cost), FontWeight = FontWeights.Bold, Foreground = _text });
             label.Children.Add(new TextBlock { Text = item.Desc, Foreground = _muted, FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
             var b = new Button { Content = label, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 6), IsEnabled = !item.Sold && afford, Focusable = false };
             b.Click += (_, _) => { if (_g.Buy(idx)) BuildShop(); };
@@ -354,9 +355,9 @@ public class RoguelikePage : UserControl
         p.Children.Add(new TextBlock { Text = StatsText(), Foreground = _muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 10) });
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var reroll = new Button { Content = $"重抽（{_g.RerollCost}）", Height = 34, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(0, 0, 8, 0), IsEnabled = _g.Materials >= _g.RerollCost, Focusable = false };
+        var reroll = new Button { Content = Loc.T("RoguelikePage.013", _g.RerollCost), Height = 34, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(0, 0, 8, 0), IsEnabled = _g.Materials >= _g.RerollCost, Focusable = false };
         reroll.Click += (_, _) => { if (_g.Reroll()) BuildShop(); };
-        var next = new Button { Content = _g.Wave + 1 == RoguelikeGame.LastWave ? "迎戰凋零骷髏王" : $"開始第 {_g.Wave + 1} 波", Height = 34, Padding = new Thickness(18, 0, 18, 0), Focusable = false };
+        var next = new Button { Content = _g.Wave + 1 == RoguelikeGame.LastWave ? Loc.T("RoguelikePage.014") : Loc.T("RoguelikePage.015", _g.Wave + 1), Height = 34, Padding = new Thickness(18, 0, 18, 0), Focusable = false };
         next.Click += (_, _) => { _g.NextWave(); _down.Clear(); _shown = _g.State; ApplyState(); Focus(); };
         row.Children.Add(reroll); row.Children.Add(next);
         p.Children.Add(row);
@@ -364,8 +365,8 @@ public class RoguelikePage : UserControl
     }
 
     string StatsText() =>
-        $"傷害 {_g.Dmg:0.#}　射速 {_g.FireRate:0.##}/秒　射程 {_g.Range:0}　移速 {_g.Speed:0}　護甲 {_g.Armor:0}　" +
-        $"最大生命 {_g.MaxHp:0}　回復 {_g.Regen:0.#}/秒　拾取 {_g.Pickup:0}　箭數 {_g.Multi}　穿透 {_g.Pierce}";
+        Loc.T("RoguelikePage.016", _g.Dmg.ToString("0.#"), _g.FireRate.ToString("0.##"), _g.Range.ToString("0"), _g.Speed.ToString("0"), _g.Armor.ToString("0")) +
+        Loc.T("RoguelikePage.017", _g.MaxHp.ToString("0"), _g.Regen.ToString("0.#"), _g.Pickup.ToString("0"), _g.Multi, _g.Pierce);
 
     async Task LoadHeadAsync()
     {

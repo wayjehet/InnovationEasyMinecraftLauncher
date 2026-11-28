@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using IEML.Core.Services;
 namespace IEML.Core.Models;
 
 public enum AccountType { Offline, Microsoft }
@@ -12,7 +13,7 @@ public class Account
     public AccountType Type { get; set; }
     /// <summary>DPAPI-encrypted, Base64. Never store plaintext tokens.</summary>
     public string? ProtectedRefreshToken { get; set; }
-    [JsonIgnore] public string DisplayName => Type == AccountType.Microsoft ? $"{Name}（正版）" : $"{Name}（離線）";
+    [JsonIgnore] public string DisplayName => Type == AccountType.Microsoft ? Loc.T("Models.001", Name) : Loc.T("Models.002", Name);
     // 自訂範本的下拉框若沒套到 DisplayMemberPath，會直接顯示型別名稱；覆寫 ToString 讓任何地方都顯示帳號名稱
     public override string ToString() => DisplayName;
 }
@@ -37,6 +38,9 @@ public class InstanceConfig
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     /// <summary>Quick-launch cards shown on the main screen: launch this instance with another account.</summary>
     public List<QuickLaunchCard> QuickCards { get; set; } = new();
+    /// <summary>傳統 .minecraft 目錄的版本才有：所屬根目錄與 versions 底下的版本資料夾名稱（IEML 自己建的實例為 null）。</summary>
+    public string? LegacyRoot { get; set; }
+    public string? LegacyVersionId { get; set; }
 }
 
 public class InstanceServer

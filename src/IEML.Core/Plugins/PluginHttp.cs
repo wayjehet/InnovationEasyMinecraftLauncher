@@ -40,6 +40,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using IEML.Core.Services;
 
 namespace IEML.Core.Plugins;
 
@@ -97,14 +98,14 @@ public sealed class SecretDecl
     public string? Validate(IReadOnlyList<string>? networkHosts)
     {
         networkHosts ??= Array.Empty<string>();
-        if (!NameRx.IsMatch(Name)) return $"secret name 格式不正確：{Name}";
-        if (string.IsNullOrWhiteSpace(Label) || Label.Length > 40) return $"secret「{Name}」的 label 必填且不超過 40 字";
-        if (Prefix.Length > 20) return $"secret「{Name}」的 prefix 太長";
+        if (!NameRx.IsMatch(Name)) return Loc.T("PluginHttp.001", Name);
+        if (string.IsNullOrWhiteSpace(Label) || Label.Length > 40) return Loc.T("PluginHttp.002", Name);
+        if (Prefix.Length > 20) return Loc.T("PluginHttp.003", Name);
         if (!HttpRules.IsValidHeaderName(Header) || HttpRules.IsForbiddenHeader(Header))
-            return $"secret「{Name}」的 header 名稱不允許：{Header}";
+            return Loc.T("PluginHttp.004", Name, Header);
         // host 必須是 networkHosts 內某條規則的主機（金鑰只能送去已授權的網域）
         var ok = networkHosts.Any(r => HttpRules.TryParseHostRule(r, out var h, out _) && h == Host);
-        return ok ? null : $"secret「{Name}」的 host 必須出現在 networkHosts：{Host}";
+        return ok ? null : Loc.T("PluginHttp.005", Name, Host);
     }
 }
 
@@ -174,14 +175,14 @@ public static class HttpRules
     {
         foreach (var r in rules)
             if (!TryParseHostRule(r, out _, out _))
-                return $"networkHosts 格式不正確：{r}（小寫網域，可加 :連接埠；不能是 IP、萬用字元或路徑）";
+                return Loc.T("PluginHttp.006", r);
         return null;
     }
 
     public static string NormalizeMethod(string method)
     {
         var m = (method ?? "").Trim().ToUpperInvariant();
-        return Methods.Contains(m) ? m : throw new ArgumentException($"不支援的 HTTP 方法：{method}");
+        return Methods.Contains(m) ? m : throw new ArgumentException(Loc.T("PluginHttp.007", method));
     }
 
     /// 驗證並解析網址；通過才回傳 Uri 與小寫主機名稱。
@@ -189,20 +190,20 @@ public static class HttpRules
     {
         host = "";
         if (string.IsNullOrWhiteSpace(url) || url.Length > HttpLimits.MaxUrlLength)
-            throw new ArgumentException("網址為空或太長");
+            throw new ArgumentException(Loc.T("PluginHttp.008"));
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new PluginDeniedException("只允許 https 網址");
+            throw new PluginDeniedException(Loc.T("PluginHttp.009"));
         if (!string.IsNullOrEmpty(uri.UserInfo))
-            throw new PluginDeniedException("網址不能包含帳號密碼");
+            throw new PluginDeniedException(Loc.T("PluginHttp.010"));
         if (uri.HostNameType != UriHostNameType.Dns)
-            throw new PluginDeniedException("網址必須使用網域名稱，不能用 IP 位址");
+            throw new PluginDeniedException(Loc.T("PluginHttp.011"));
 
         host = uri.IdnHost.ToLowerInvariant();
         var port = uri.Port;
         foreach (var r in networkHosts)
             if (TryParseHostRule(r, out var h, out var p) && h == host && p == port)
                 return uri;
-        throw new PluginDeniedException($"{host}:{port} 不在這個插件的 networkHosts 內");
+        throw new PluginDeniedException(Loc.T("PluginHttp.012", host, port));
     }
 
     /// 是否為公開網路位址（排除本機、內網、連結本地、CGNAT、保留、多播）。
@@ -283,8 +284,8 @@ public static class PluginHttpClient
             }
             catch (Exception ex) { s.Dispose(); last = ex; }
         }
-        if (!tried) throw new PluginDeniedException($"{host} 解析到本機或內網位址，已拒絕連線");
-        throw last ?? new HttpRequestException($"無法連線到 {host}");
+        if (!tried) throw new PluginDeniedException(Loc.T("PluginHttp.013", host));
+        throw last ?? new HttpRequestException(Loc.T("PluginHttp.014", host));
     }
 
     // ───── 一般請求 ─────
@@ -309,7 +310,7 @@ public static class PluginHttpClient
                 ContentType = resp.Content.Headers.ContentType?.ToString(),
             };
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException("網路請求逾時"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException(Loc.T("PluginHttp.015")); }
         catch (HttpRequestException ex) { throw Unwrap(ex); }
     }
 
@@ -402,7 +403,7 @@ public static class PluginHttpClient
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new TimeoutException(totalCts.IsCancellationRequested ? "串流超過時間上限" : "串流閒置逾時");
+            throw new TimeoutException(totalCts.IsCancellationRequested ? Loc.T("PluginHttp.016") : Loc.T("PluginHttp.017"));
         }
         catch (HttpRequestException ex) { throw Unwrap(ex); }
     }
@@ -425,13 +426,13 @@ public static class PluginHttpClient
 
         // 收集 header（不分大小寫；同名以最後一個為準），先驗證插件自己給的。
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (spec.Headers.Count > HttpLimits.MaxHeaders) throw new ArgumentException($"header 最多 {HttpLimits.MaxHeaders} 個");
+        if (spec.Headers.Count > HttpLimits.MaxHeaders) throw new ArgumentException(Loc.T("PluginHttp.018", HttpLimits.MaxHeaders));
         foreach (var (k, v) in spec.Headers)
         {
-            if (!HttpRules.IsValidHeaderName(k)) throw new ArgumentException($"header 名稱不合法：{k}");
-            if (HttpRules.IsForbiddenHeader(k)) throw new PluginDeniedException($"插件不能設定 header：{k}");
+            if (!HttpRules.IsValidHeaderName(k)) throw new ArgumentException(Loc.T("PluginHttp.019", k));
+            if (HttpRules.IsForbiddenHeader(k)) throw new PluginDeniedException(Loc.T("PluginHttp.020", k));
             if (v is null || v.Length > HttpLimits.MaxHeaderValue || v.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
-                throw new ArgumentException($"header 值不合法：{k}");
+                throw new ArgumentException(Loc.T("PluginHttp.021", k));
             headers[k] = v;
         }
 
@@ -439,11 +440,11 @@ public static class PluginHttpClient
         if (!string.IsNullOrEmpty(spec.Secret))
         {
             var entry = vault?.Get(pluginId, spec.Secret)
-                ?? throw new PluginDeniedException($"找不到金鑰「{spec.Secret}」，請到插件設定頁填入");
+                ?? throw new PluginDeniedException(Loc.T("PluginHttp.022", spec.Secret));
             if (!string.Equals(entry.Host, host, StringComparison.Ordinal))
-                throw new PluginDeniedException($"金鑰「{spec.Secret}」只能用於 {entry.Host}");
+                throw new PluginDeniedException(Loc.T("PluginHttp.023", spec.Secret, entry.Host));
             if (!HttpRules.IsValidHeaderName(entry.HeaderName) || HttpRules.IsForbiddenHeader(entry.HeaderName))
-                throw new PluginDeniedException("金鑰設定的 header 名稱不允許");
+                throw new PluginDeniedException(Loc.T("PluginHttp.024"));
             headers[entry.HeaderName] = entry.Prefix + entry.Value;
         }
 
@@ -455,9 +456,9 @@ public static class PluginHttpClient
         if (spec.Body is not null)
         {
             if (method is "GET")
-                throw new ArgumentException("GET 請求不能帶 body");
+                throw new ArgumentException(Loc.T("PluginHttp.025"));
             if (Encoding.UTF8.GetByteCount(spec.Body) > HttpLimits.MaxRequestBytes)
-                throw new ArgumentException("請求本文超過 1 MB");
+                throw new ArgumentException(Loc.T("PluginHttp.026"));
             req.Content = new StringContent(spec.Body, Encoding.UTF8);
             req.Content.Headers.ContentType = null;
         }
@@ -467,11 +468,11 @@ public static class PluginHttpClient
             if (k.Equals("content-type", StringComparison.OrdinalIgnoreCase))
             {
                 if (req.Content is null) continue;                          // 沒有 body 就不需要
-                if (!MediaTypeHeaderValue.TryParse(v, out var mt)) throw new ArgumentException("Content-Type 格式不正確");
+                if (!MediaTypeHeaderValue.TryParse(v, out var mt)) throw new ArgumentException(Loc.T("PluginHttp.027"));
                 req.Content.Headers.ContentType = mt;
             }
             else if (!req.Headers.TryAddWithoutValidation(k, v))
-                throw new ArgumentException($"無法設定 header：{k}");
+                throw new ArgumentException(Loc.T("PluginHttp.028", k));
         }
         if (req.Content is not null && req.Content.Headers.ContentType is null)
             req.Content.Headers.ContentType = new MediaTypeHeaderValue("text/plain") { CharSet = "utf-8" };
@@ -483,7 +484,7 @@ public static class PluginHttpClient
     static async Task<Slot> AcquireSlot(string pluginId)
     {
         var sem = PerPlugin.GetOrAdd(pluginId, _ => new SemaphoreSlim(HttpLimits.MaxConcurrentPerPlugin));
-        if (!await sem.WaitAsync(0)) throw new InvalidOperationException("這個插件同時進行的網路請求太多");
+        if (!await sem.WaitAsync(0)) throw new InvalidOperationException(Loc.T("PluginHttp.029"));
         return new Slot(sem);
     }
 
@@ -518,6 +519,6 @@ public static class PluginHttpClient
     {
         for (Exception? e = ex; e is not null; e = e.InnerException)
             if (e is PluginDeniedException d) return d;
-        return new HttpRequestException("網路請求失敗：" + (ex.InnerException?.Message ?? ex.Message));
+        return new HttpRequestException(Loc.T("PluginHttp.030") + (ex.InnerException?.Message ?? ex.Message));
     }
 }

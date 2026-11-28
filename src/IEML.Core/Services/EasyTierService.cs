@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Net.Sockets;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -16,8 +17,17 @@ namespace IEML.Core.Services;
 /// - 虛擬 IP 透過 easytier-cli（不需管理員）查詢
 public sealed class EasyTierService : IEasyTierService
 {
-    /// 官方公共節點。可在 CreateRoom 回傳的 EasyTierRoom.PeerUrl 換成自己的節點。
+    /// 官方公共節點（出自 EasyTier 官方文件）。官方也提醒預設節點壓力大、常有延遲高或連不上的情況，
+    /// 所以啟動時會先檢測、挑可連的用；也可以在「自訂節點」加入自己或社群的節點。
+    public static readonly string[] DefaultPeers =
+    {
+        "tcp://public.easytier.cn:11010",
+        "tcp://public.easytier.top:11010",
+    };
     public const string DefaultPeer = "tcp://public.easytier.cn:11010";
+
+    static bool IsValidPeer(string? p) => !string.IsNullOrWhiteSpace(p) && Regex.IsMatch(p, @"^(tcp|udp|ws|wss|wg|quic)://[A-Za-z0-9.\-:\[\]]+$");
+    string _lastProbe = "";
 
     static readonly HttpClient Http = CreateHttp();
     static HttpClient CreateHttp()
@@ -62,10 +72,80 @@ public sealed class EasyTierService : IEasyTierService
         return sb.ToString();
     }
 
-    public EasyTierRoom CreateRoom() => new("ieml-" + Rand(8), Rand(12), DefaultPeer);
+    public EasyTierRoom CreateRoom() => new("ieml-" + Rand(8), Rand(12), null);
 
-    /// 邀請碼格式：房號:密碼
-    public static string ToInviteCode(EasyTierRoom r) => $"{r.NetworkName}:{r.Secret}";
+    /// 邀請碼格式：房號:密碼，連上之後會多帶一段「|節點」（房主實際使用的節點，朋友優先連同一個）。
+    public static string ToInviteCode(EasyTierRoom r)
+    {
+        var peer = r.PeerUrl?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        return IsValidPeer(peer) ? $"{r.NetworkName}:{r.Secret}|{peer}" : $"{r.NetworkName}:{r.Secret}";
+    }
+
+    // ---------- 自訂節點 ----------
+    static string PeersPath => Path.Combine(Dir, "peers.txt");
+
+    /// 使用者自訂的節點（tools\easytier\peers.txt，每行一個；# 開頭為註解）。
+    public List<string> LoadCustomPeers()
+    {
+        try
+        {
+            if (!File.Exists(PeersPath)) return new();
+            return File.ReadAllLines(PeersPath, Encoding.UTF8).Select(l => l.Trim())
+                .Where(l => l.Length > 0 && !l.StartsWith('#') && IsValidPeer(l)).Distinct().Take(8).ToList();
+        }
+        catch { return new(); }
+    }
+
+    /// 儲存自訂節點，回傳 (有效數量, 被忽略的行數)。
+    public (int Saved, int Ignored) SaveCustomPeers(IEnumerable<string> lines)
+    {
+        var all = lines.Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
+        var ok = all.Where(IsValidPeer).Distinct().Take(8).ToList();
+        Directory.CreateDirectory(Dir);
+        File.WriteAllLines(PeersPath, ok, new UTF8Encoding(false));
+        return (ok.Count, all.Count - ok.Count);
+    }
+
+    // ---------- 節點檢測 ----------
+    record Probe(string Peer, bool Ok, int Ms, string? Note);
+
+    static async Task<Probe> ProbeAsync(string peer, CancellationToken ct)
+    {
+        Uri uri;
+        try { uri = new Uri(peer); } catch { return new(peer, false, 0, Loc.T("EasyTierService.001")); }
+        if (uri.Scheme is not ("tcp" or "ws" or "wss")) return new(peer, true, 9999, Loc.T("EasyTierService.002"));
+        var port = uri.Port > 0 ? uri.Port : 11010;
+        var sw = Stopwatch.StartNew();
+        using var c = new TcpClient();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(4));
+        try { await c.ConnectAsync(uri.Host, port, cts.Token); return new(peer, true, (int)sw.ElapsedMilliseconds, null); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new(peer, false, 0, Loc.T("EasyTierService.003")); }
+        catch (SocketException se) { return new(peer, false, 0, se.SocketErrorCode.ToString()); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) { return new(peer, false, 0, ex.Message); }
+    }
+
+    static string Summarize(IEnumerable<Probe> probes) => string.Join("\n", probes.Select(p =>
+        p.Ok ? (p.Note is null ? $"✔ {p.Peer}　{p.Ms} ms" : $"？ {p.Peer}　{p.Note}") : $"✘ {p.Peer}　{p.Note}"));
+
+    List<string> Candidates(string? invitedPeers, out List<string> invited)
+    {
+        invited = new();
+        foreach (var p in (invitedPeers ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!IsValidPeer(p)) throw new ArgumentException(Loc.T("EasyTierService.004"));
+            invited.Add(p);
+        }
+        return invited.Concat(LoadCustomPeers()).Concat(DefaultPeers).Distinct().ToList();
+    }
+
+    /// 測試目前會用到的節點（自訂＋預設）能不能連上，回傳逐行結果。
+    public async Task<string> TestPeersAsync(CancellationToken ct = default)
+    {
+        var list = Candidates(null, out _);
+        return Summarize(await Task.WhenAll(list.Select(p => ProbeAsync(p, ct))));
+    }
 
     public static bool TryParseInviteCode(string? text, out EasyTierRoom room)
     {
@@ -74,11 +154,21 @@ public sealed class EasyTierService : IEasyTierService
         if (string.IsNullOrEmpty(t)) return false;
         var i = t.IndexOf(':');
         if (i <= 0 || i >= t.Length - 1) return false;
+        string? invitedPeer = null;
+        var bar = t.IndexOf('|');
+        if (bar >= 0)
+        {
+            invitedPeer = t[(bar + 1)..].Trim();
+            t = t[..bar].Trim();
+            if (!IsValidPeer(invitedPeer)) return false;
+            i = t.IndexOf(':');
+            if (i <= 0 || i >= t.Length - 1) return false;
+        }
         var name = t[..i].Trim();
         var secret = t[(i + 1)..].Trim();
         // 只允許英數、底線、減號：這些值會放進行程參數，不接受其他字元
         if (!Regex.IsMatch(name, @"^[A-Za-z0-9_-]{1,64}$") || !Regex.IsMatch(secret, @"^[A-Za-z0-9_-]{1,64}$")) return false;
-        room = new EasyTierRoom(name, secret, DefaultPeer);
+        room = new EasyTierRoom(name, secret, invitedPeer);
         return true;
     }
 
@@ -86,12 +176,26 @@ public sealed class EasyTierService : IEasyTierService
 
     public async Task<string> StartAsync(EasyTierRoom room, CancellationToken ct = default)
     {
-        if (IsRunning) throw new InvalidOperationException("已在連線中，請先停止目前的房間。");
+        if (IsRunning) throw new InvalidOperationException(Loc.T("EasyTierService.005"));
         if (!Regex.IsMatch(room.NetworkName, @"^[A-Za-z0-9_-]{1,64}$") || !Regex.IsMatch(room.Secret, @"^[A-Za-z0-9_-]{1,64}$"))
-            throw new ArgumentException("房號或密碼格式不正確（只能用英數、底線、減號）。");
-        var peer = string.IsNullOrWhiteSpace(room.PeerUrl) ? DefaultPeer : room.PeerUrl!;
-        if (!Regex.IsMatch(peer, @"^(tcp|udp|ws|wss|wg|quic)://[A-Za-z0-9.\-:\[\]]+$"))
-            throw new ArgumentException("節點網址格式不正確。");
+            throw new ArgumentException(Loc.T("EasyTierService.006"));
+        // 先檢測節點：邀請碼指定的節點維持第一順位（朋友要連到房主同一個），其餘依延遲排序，最多同時連 3 個。
+        Report(Loc.T("EasyTierService.007"));
+        var candidates = Candidates(room.PeerUrl, out var invited);
+        var probes = await Task.WhenAll(candidates.Select(p => ProbeAsync(p, ct)));
+        _lastProbe = Summarize(probes);
+        var okList = probes.Where(x => x.Ok).ToList();
+        List<string> chosen;
+        if (okList.Count > 0)
+            chosen = okList.Where(x => invited.Contains(x.Peer)).Select(x => x.Peer)
+                .Concat(okList.Where(x => !invited.Contains(x.Peer)).OrderBy(x => x.Ms).Select(x => x.Peer))
+                .Take(3).ToList();
+        else
+        {
+            chosen = candidates.Take(3).ToList();
+            Report(Loc.T("EasyTierService.008"));
+        }
+        room = room with { PeerUrl = string.Join(",", chosen) };
 
         var (core, cli) = await EnsureBinariesAsync(ct);
         _cli = cli;
@@ -106,16 +210,15 @@ public sealed class EasyTierService : IEasyTierService
         {
             "--network-name", room.NetworkName,
             "--network-secret", room.Secret,
-            "--peers", peer,
             "--rpc-portal", _rpc,
             "--dhcp",
-        }, ct);
+        }.Concat(chosen.SelectMany(p => new[] { "--peers", p })).ToArray(), ct);
         if (File.Exists(StopPath)) File.Delete(StopPath);
 
-        Report("請在彈出的視窗按「是」，授權建立虛擬網卡…");
+        Report(Loc.T("EasyTierService.009"));
         // 以管理員身分執行的指令列：要放進引號的路徑不得含引號或換行（Windows 路徑本來就不會有，這裡再擋一次）
         foreach (var v in new[] { ScriptPath, core, ArgsPath, StopPath })
-            if (v.Contains('"') || v.Contains('\n') || v.Contains('\r')) throw new InvalidOperationException("路徑含有不安全字元，已中止。");
+            if (v.Contains('"') || v.Contains('\n') || v.Contains('\r')) throw new InvalidOperationException(Loc.T("EasyTierService.010"));
         var psi = new ProcessStartInfo("powershell.exe")
         {
             UseShellExecute = true,
@@ -128,28 +231,29 @@ public sealed class EasyTierService : IEasyTierService
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
             TryDelete(ArgsPath);
-            throw new InvalidOperationException("已取消管理員授權，無法建立虛擬網卡。");
+            throw new InvalidOperationException(Loc.T("EasyTierService.011"));
         }
         _running = true;
         CurrentRoom = room;
 
         try
         {
-            Report("連線中，等待取得虛擬 IP…");
+            Report(Loc.T("EasyTierService.012"));
             var started = DateTime.UtcNow;
             string? ip = null;
             while (DateTime.UtcNow - started < TimeSpan.FromSeconds(60))
             {
                 ct.ThrowIfCancellationRequested();
-                if (WrapperExited()) throw new InvalidOperationException("EasyTier 已意外結束，請檢查防火牆或防毒軟體是否擋住 easytier-core.exe。");
+                if (WrapperExited()) throw new InvalidOperationException(Loc.T("EasyTierService.013"));
                 var allowNoCidr = DateTime.UtcNow - started > TimeSpan.FromSeconds(15);
                 ip = await TryGetIpAsync(allowNoCidr, ct);
                 if (ip is not null) break;
                 await Task.Delay(1000, ct);
             }
-            if (ip is null) throw new TimeoutException("等候虛擬 IP 逾時：可能連不上節點，或房號／密碼有誤。");
+            if (ip is null) throw new TimeoutException(Loc.T("EasyTierService.014") + _lastProbe +
+                Loc.T("EasyTierService.015"));
             VirtualIp = ip;
-            Report($"已連線，虛擬 IP：{ip}");
+            Report(Loc.T("EasyTierService.016", ip));
             return ip;
         }
         catch
@@ -177,7 +281,7 @@ public sealed class EasyTierService : IEasyTierService
         CurrentRoom = null;
         VirtualIp = null;
         TryDelete(ArgsPath);
-        Report("已停止");
+        Report(Loc.T("EasyTierService.017"));
     }
 
     static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch { } }
@@ -251,7 +355,7 @@ public sealed class EasyTierService : IEasyTierService
         var found = Find();
         if (found is not null) return found.Value;
 
-        Report("第一次使用，正在下載 EasyTier…");
+        Report(Loc.T("EasyTierService.018"));
         using var res = await Http.GetAsync("https://api.github.com/repos/EasyTier/EasyTier/releases/latest", ct);
         res.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -270,7 +374,7 @@ public sealed class EasyTierService : IEasyTierService
                 break;
             }
         }
-        if (url is null) throw new InvalidOperationException($"在 EasyTier 最新版本裡找不到 Windows {arch} 的壓縮檔，請手動下載 easytier-core.exe 放到 {Dir}。");
+        if (url is null) throw new InvalidOperationException(Loc.T("EasyTierService.019", arch, Dir));
 
         Directory.CreateDirectory(Dir);
         var zip = Path.Combine(Dir, "easytier-download.zip");
@@ -286,15 +390,15 @@ public sealed class EasyTierService : IEasyTierService
                 await using var fs = File.OpenRead(zip);
                 var hash = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct));
                 if (!hash.Equals(digest[7..], StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("EasyTier 下載檔的 SHA256 不符，已中止。");
+                    throw new InvalidOperationException(Loc.T("EasyTierService.020"));
             }
 
-            Report("解壓縮 EasyTier…");
+            Report(Loc.T("EasyTierService.021"));
             ZipFile.ExtractToDirectory(zip, Dir, overwriteFiles: true);
         }
         finally { TryDelete(zip); }
 
-        return Find() ?? throw new InvalidOperationException("解壓縮後找不到 easytier-core.exe。");
+        return Find() ?? throw new InvalidOperationException(Loc.T("EasyTierService.022"));
     }
 
     static (string Core, string Cli)? Find()

@@ -26,7 +26,8 @@ public partial class DownloadStageControl : UserControl
         ResultsList.ItemsSource = _results;
         GamePanel.Initialize(instances);
         GamePanel.InstanceCreated += () => { InstanceCreated?.Invoke(); _ = LoadInstancesAsync(); };
-        Loaded += async (_, _) => await LoadInstancesAsync();
+        // 開頁就要把「分類／載入器／版本」下拉填好；以前只有換「類型」才會填，所以一開始拉下來是空的
+        Loaded += async (_, _) => { await LoadInstancesAsync(); await RefreshFiltersAsync(); };
         InitDetail();
     }
 
@@ -44,10 +45,10 @@ public partial class DownloadStageControl : UserControl
     {
         if (InstanceBox.SelectedItem is not InstanceConfig inst)
         {
-            _ = Dialogs.InfoAsync("地圖", "請先建立一個實例，並在「內容」分頁的「安裝到」選好（地圖會放進該實例的 saves 資料夾）。");
+            _ = Dialogs.InfoAsync(Loc.T("Common.035"), Loc.T("DownloadStageControl.010"));
             return;
         }
-        (Window.GetWindow(this) as MainWindow)?.ShowPage("地圖管理", "匯入、備份與瀏覽地圖", new MapsPage(_instances, inst));
+        (Window.GetWindow(this) as MainWindow)?.ShowPage(Loc.T("Common.037"), Loc.T("Common.038"), new MapsPage(_instances, inst));
     }
 
     void Tab_Click(object sender, RoutedEventArgs e)
@@ -63,7 +64,7 @@ public partial class DownloadStageControl : UserControl
     async void Search_Click(object sender, RoutedEventArgs e)
     {
         _results.Clear();
-        ContentStatus.Text = "搜尋中…";
+        ContentStatus.Text = Loc.T("Common.024");
         try
         {
             var kind = GetKind();
@@ -79,21 +80,21 @@ public partial class DownloadStageControl : UserControl
                 var cfLoader = inst?.Loader;
                 var hits = await _curseForge.SearchAsync(QueryBox.Text.Trim(), kind, mc ?? "", cfLoader);
                 foreach (var hit in hits) _results.Add(hit);
-                ContentStatus.Text = $"CurseForge：已顯示 {_results.Count} 個結果";
+                ContentStatus.Text = Loc.T("DownloadStageControl.011", _results.Count);
                 return;
             }
 
             var result = await _modrinth.SearchAsync(new ModrinthQuery(QueryBox.Text.Trim(), kind, mc, loader, category, env, sort, 0, 20));
             foreach (var hit in result.Hits) _results.Add(hit);
-            ContentStatus.Text = $"共 {result.Total} 個結果，已顯示 {_results.Count} 個（點一個項目看所有版本）";
+            ContentStatus.Text = Loc.T("DownloadStageControl.012", result.Total, _results.Count);
         }
-        catch (Exception ex) { ContentStatus.Text = "搜尋失敗：" + ex.Message; }
+        catch (Exception ex) { ContentStatus.Text = Loc.T("Common.025") + ex.Message; }
     }
 
     async void InstallHit_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not ContentHit hit) return;
-        ContentStatus.Text = $"安裝中：{hit.Title}";
+        ContentStatus.Text = Loc.T("DownloadStageControl.013", hit.Title);
         try
         {
             var source = (SourceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Modrinth";
@@ -104,7 +105,7 @@ public partial class DownloadStageControl : UserControl
                     await _curseForge.InstallModpackAsync(hit.ProjectId);
                 else
                 {
-                    if (inst is null) throw new InvalidOperationException("請先建立或選擇安裝目標實例");
+                    if (inst is null) throw new InvalidOperationException(Loc.T("DownloadStageControl.014"));
                     await _curseForge.InstallFileAsync(inst.Id, hit.ProjectId, hit.Kind);
                 }
             }
@@ -115,12 +116,12 @@ public partial class DownloadStageControl : UserControl
             else
             {
                 var inst = InstanceBox.SelectedItem as InstanceConfig;
-                if (inst is null) throw new InvalidOperationException("請先建立或選擇安裝目標實例");
+                if (inst is null) throw new InvalidOperationException(Loc.T("DownloadStageControl.014"));
                 await _modrinth.InstallAsync(inst.Id, hit.ProjectId, hit.Kind);
             }
-            ContentStatus.Text = hit.Kind == ContentKind.Modpack ? $"已建立整合包實例：{hit.Title}" : $"已安裝：{hit.Title}";
+            ContentStatus.Text = hit.Kind == ContentKind.Modpack ? Loc.T("Common.039", hit.Title) : Loc.T("Common.027", hit.Title);
         }
-        catch (Exception ex) { ContentStatus.Text = "安裝失敗：" + ex.Message; }
+        catch (Exception ex) { ContentStatus.Text = Loc.T("Common.028") + ex.Message; }
     }
 
     async void KindChanged(object sender, SelectionChangedEventArgs e)
@@ -133,25 +134,26 @@ public partial class DownloadStageControl : UserControl
 
     async Task RefreshFiltersAsync()
     {
+        // 版本清單不靠網路，先填好（就算下面網路失敗，這個下拉也不會是空的）
+        FilterMcBox.ItemsSource = new[] { "", "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9" };
+        if (InstanceBox.SelectedItem is InstanceConfig inst0) FilterMcBox.Text = inst0.McVersion;
         try
         {
             var kind = GetKind();
             var categories = await _modrinth.GetCategoriesAsync(kind);
-            CategoryBox.ItemsSource = new[] { new FilterOption("", "全部分類") }.Concat(categories).ToList();
+            CategoryBox.ItemsSource = new[] { new FilterOption("", Loc.T("DownloadStageControl.015")) }.Concat(categories).ToList();
             CategoryBox.DisplayMemberPath = "Name";
             CategoryBox.SelectedValuePath = "Id";
             CategoryBox.SelectedIndex = 0;
 
             var loaders = await _modrinth.GetLoadersAsync(kind);
-            LoaderFilterBox.ItemsSource = new[] { new FilterOption("", "全部載入器") }.Concat(loaders).ToList();
+            LoaderFilterBox.ItemsSource = new[] { new FilterOption("", Loc.T("DownloadStageControl.016")) }.Concat(loaders).ToList();
             LoaderFilterBox.DisplayMemberPath = "Name";
             LoaderFilterBox.SelectedValuePath = "Id";
             LoaderFilterBox.SelectedIndex = 0;
 
-            FilterMcBox.ItemsSource = new[] { "", "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9" };
-            if (InstanceBox.SelectedItem is InstanceConfig inst) FilterMcBox.Text = inst.McVersion;
         }
-        catch (Exception ex) { ContentStatus.Text = "載入篩選失敗：" + ex.Message; }
+        catch (Exception ex) { ContentStatus.Text = Loc.T("DownloadStageControl.017") + ex.Message; }
     }
 
     ContentKind GetKind() => ((KindBox.SelectedItem as ComboBoxItem)?.Tag as string) switch
@@ -166,8 +168,8 @@ public partial class DownloadStageControl : UserControl
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "選擇本機整合包",
-            Filter = "整合包 (*.zip;*.mrpack)|*.zip;*.mrpack|所有檔案 (*.*)|*.*"
+            Title = Loc.T("DownloadStageControl.018"),
+            Filter = Loc.T("Common.033")
         };
         if (dlg.ShowDialog() != true) return;
         try
@@ -182,9 +184,9 @@ public partial class DownloadStageControl : UserControl
             {
                 await cf.ImportLocalAsync(dlg.FileName);
             }
-            _ = Dialogs.InfoAsync("匯入整合包", "本機整合包匯入完成，已加入實例清單。");
+            _ = Dialogs.InfoAsync(Loc.T("DownloadStageControl.004"), Loc.T("DownloadStageControl.019"));
             await LoadInstancesAsync();
         }
-        catch (Exception ex) { _ = Dialogs.InfoAsync("匯入整合包", "匯入失敗：" + ex.Message); }
+        catch (Exception ex) { _ = Dialogs.InfoAsync(Loc.T("DownloadStageControl.004"), Loc.T("Common.029") + ex.Message); }
     }
 }

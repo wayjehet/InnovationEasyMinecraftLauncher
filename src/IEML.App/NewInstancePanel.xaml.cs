@@ -27,17 +27,17 @@ public partial class NewInstancePanel : UserControl
 
     void LoadRoots(string selectPath)
     {
-        var all = InstanceRoots.All;
+        var all = InstanceRoots.All.Where(r => !InstanceRoots.IsLegacy(r)).ToList();   // 傳統目錄不能建立新實例
         RootBox.ItemsSource = all;
         RootBox.SelectedItem = all.FirstOrDefault(r => string.Equals(r.Path, selectPath, StringComparison.OrdinalIgnoreCase)) ?? all[0];
     }
 
     void AddRoot_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "選擇（或新建）一個資料夾當作實例目錄" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Common.045") };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try { var r = InstanceRoots.Add(dlg.FolderName); LoadRoots(r.Path); }
-        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), ex.Message, "新增實例目錄"); }
+        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), ex.Message, Loc.T("Common.046")); }
     }
 
     async Task LoadVersions()
@@ -47,7 +47,7 @@ public partial class NewInstancePanel : UserControl
             VerBox.ItemsSource = await VersionService.ListAsync(SnapBox.IsChecked == true);
             VerBox.SelectedIndex = 0;
         }
-        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), "無法取得版本清單：" + ex.Message, "新增實例"); }
+        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), Loc.T("Common.053") + ex.Message, Loc.T("Common.047")); }
     }
 
     async void Snap_Click(object s, RoutedEventArgs e) => await LoadVersions();

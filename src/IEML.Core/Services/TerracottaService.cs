@@ -57,7 +57,7 @@ public sealed class TerracottaService
 
         Directory.CreateDirectory(Dir);
         if (File.Exists(PortFile)) File.Delete(PortFile);
-        Report("啟動陶瓦聯機…");
+        Report(Loc.T("TerracottaService.001"));
         var psi = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
@@ -85,13 +85,13 @@ public sealed class TerracottaService
             catch (IOException) { }
             await Task.Delay(150, ct);
         }
-        if (port <= 0) throw new InvalidOperationException("陶瓦聯機沒有在時限內啟動（可能被防毒或防火牆擋住）。");
+        if (port <= 0) throw new InvalidOperationException(Loc.T("TerracottaService.002"));
 
         _api = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(5) };
         _maxIndex = -1;
         _poll = new CancellationTokenSource();
         _ = Task.Run(() => PollAsync(_poll.Token));
-        Report("陶瓦聯機已啟動");
+        Report(Loc.T("TerracottaService.003"));
     }
 
     /// 清掉舊的 HTTP 連線、輪詢與行程（不呼叫 API，因為這時陶瓦多半已經不在了）。
@@ -173,10 +173,10 @@ public sealed class TerracottaService
     public async Task StartGuestAsync(string room, string? player, CancellationToken ct = default)
     {
         room = room.Trim();
-        if (!IsValidRoomCode(room)) throw new ArgumentException("房間碼格式不正確，應為 U/XXXX-XXXX-XXXX-XXXX。");
+        if (!IsValidRoomCode(room)) throw new ArgumentException(Loc.T("TerracottaService.004"));
         await EnsureStartedAsync(ct);
         using var res = await _api!.GetAsync($"/state/guesting?room={Q(room)}&player={Q(player)}", ct);
-        if ((int)res.StatusCode == 400) throw new InvalidOperationException("陶瓦拒絕了這個請求：房間碼無效，或目前不在待機狀態（先按「返回待機」）。");
+        if ((int)res.StatusCode == 400) throw new InvalidOperationException(Loc.T("TerracottaService.005"));
         res.EnsureSuccessStatusCode();
     }
 
@@ -226,7 +226,7 @@ public sealed class TerracottaService
             if (RuntimeInformation.OSArchitecture != Architecture.X64) return null;
             var src = Path.Combine(AppContext.BaseDirectory, "third_party", "terracotta");
             if (!Directory.Exists(src)) return null;
-            Report("安裝內附的陶瓦聯機…");
+            Report(Loc.T("TerracottaService.006"));
             Directory.CreateDirectory(Dir);
             foreach (var f in Directory.EnumerateFiles(src))
                 File.Copy(f, Path.Combine(Dir, Path.GetFileName(f)), overwrite: true);
@@ -240,7 +240,7 @@ public sealed class TerracottaService
     // 找不到或格式不認得時會提示使用者手動把官方 Windows 版放進資料夾。
     async Task<string> DownloadAsync(CancellationToken ct)
     {
-        Report("第一次使用，正在下載陶瓦聯機…");
+        Report(Loc.T("TerracottaService.007"));
         using var res = await Dl.GetAsync("https://api.github.com/repos/burningtnt/Terracotta/releases/latest", ct);
         res.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -258,7 +258,7 @@ public sealed class TerracottaService
             break;
         }
         if (url is null || name is null)
-            throw new InvalidOperationException($"找不到適合的陶瓦聯機 Windows 版下載檔。請到 github.com/burningtnt/Terracotta/releases 下載 Windows 版，解壓後把 terracotta*.exe 放進：{Dir}");
+            throw new InvalidOperationException(Loc.T("TerracottaService.008", Dir));
 
         Directory.CreateDirectory(Dir);
         var tmp = Path.Combine(Dir, "download.tmp");
@@ -273,7 +273,7 @@ public sealed class TerracottaService
                 await using var fs = File.OpenRead(tmp);
                 var hash = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct));
                 if (!hash.Equals(digest[7..], StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("陶瓦聯機下載檔的 SHA256 不符，已中止。");
+                    throw new InvalidOperationException(Loc.T("TerracottaService.009"));
             }
 
             if (name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)) ExtractTarGz(tmp, Dir);
@@ -282,7 +282,7 @@ public sealed class TerracottaService
         }
         finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
 
-        return FindExe() ?? throw new InvalidOperationException($"下載完成但找不到 terracotta*.exe，請手動放進：{Dir}");
+        return FindExe() ?? throw new InvalidOperationException(Loc.T("TerracottaService.010", Dir));
     }
 
     /// 解 .tar.gz：只收一般檔案（不建符號連結）、保留相對路徑（exe 旁的 DLL 要在同一層）、擋路徑穿越與過大的檔。
@@ -300,9 +300,9 @@ public sealed class TerracottaService
             var rel = e.Name.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
             var full = Path.GetFullPath(Path.Combine(destDir, rel));
             if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("陶瓦聯機壓縮檔含不安全的路徑，已中止。");
+                throw new InvalidDataException(Loc.T("TerracottaService.011"));
             total += e.Length;
-            if (total > 200L * 1024 * 1024) throw new InvalidDataException("陶瓦聯機壓縮檔異常龐大，已中止。");
+            if (total > 200L * 1024 * 1024) throw new InvalidDataException(Loc.T("TerracottaService.012"));
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             using var o = File.Create(full);
             e.DataStream.CopyTo(o);

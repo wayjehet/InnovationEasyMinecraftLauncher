@@ -39,10 +39,10 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<CardItem> Cards { get; } = new();
     [ObservableProperty] InstanceConfig? selectedInstance;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AvatarInitial))] Account? selectedAccount;
-    [ObservableProperty] string status = "待命";
+    [ObservableProperty] string status = Loc.T("MainViewModel.001");
     [ObservableProperty] double progressPercent;
     [ObservableProperty] bool isBusy;
-    [ObservableProperty] string musicTitle = "（尚未載入音樂）";
+    [ObservableProperty] string musicTitle = Loc.T("MainViewModel.002");
     [ObservableProperty] double musicVolume = 0.7;
     [ObservableProperty] string? avatarUrl;
 
@@ -52,7 +52,7 @@ public partial class MainViewModel : ObservableObject
     {
         _launcher = new LaunchService(_instances, _accounts);
         _music.Changed += () => Application.Current.Dispatcher.Invoke(() =>
-            MusicTitle = _music.Current?.Title ?? $"已載入 {_music.Playlist.Count} 首");
+            MusicTitle = _music.Current?.Title ?? Loc.T("MainViewModel.003", _music.Playlist.Count));
         _ = RefreshAsync();
     }
     // ---------- 快捷啟動卡片：自由拖拉擺放 ----------
@@ -79,6 +79,33 @@ public partial class MainViewModel : ObservableObject
         if (inst is null || q is null) return;
         q.X = c.X; q.Y = c.Y;
         await _instances.SaveAsync(inst);
+    }
+
+    /// 「整齊排列」：照目前的閱讀順序（由上到下、由左到右）排成整齊的格子，並把位置存起來。
+    [RelayCommand] async Task ArrangeCards()
+    {
+        if (Cards.Count == 0) return;
+        const double gap = 12, pad = 12;
+        double w = _cardsW > 0 ? _cardsW : 700;
+        int cols = Math.Max(1, (int)Math.Floor((w - pad * 2 + gap) / (CardWidth + gap)));
+        double rowH = CardHeight / 2;
+        var ordered = Cards.OrderBy(c => Math.Round(c.Y / rowH)).ThenBy(c => c.X).ToList();
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].X = pad + (i % cols) * (CardWidth + gap);
+            ordered[i].Y = pad + (i / cols) * (CardHeight + gap);
+        }
+        foreach (var grp in ordered.GroupBy(c => c.InstanceId))
+        {
+            var inst = Instances.FirstOrDefault(i => i.Id == grp.Key);
+            if (inst is null) continue;
+            foreach (var c in grp)
+            {
+                var q = inst.QuickCards.FirstOrDefault(x => x.Id == c.CardId);
+                if (q != null) { q.X = c.X; q.Y = c.Y; }
+            }
+            await _instances.SaveAsync(inst);
+        }
     }
 
     [RelayCommand] async Task ResetCardLayout()
@@ -154,8 +181,8 @@ public partial class MainViewModel : ObservableObject
     {
         if (Application.Current.MainWindow is not MainWindow mw) return;
         NewInstancePanel? panel = null;
-        var name = $"實例 {Instances.Count + 1}";
-        if (!await mw.ShowModal("新增實例", close => panel = new NewInstancePanel(name, close), 380) || panel is null) return;
+        var name = Loc.T("MainViewModel.004", Instances.Count + 1);
+        if (!await mw.ShowModal(Loc.T("Common.047"), close => panel = new NewInstancePanel(name, close), 380) || panel is null) return;
         InstanceRoots.SetActive(panel.RootPath);   // 新實例建立在選的目錄（並記住，下次預設用它）
         await _instances.CreateAsync(new InstanceConfig { Name = panel.InstanceName, McVersion = panel.McVersion, Loader = panel.Loader });
         await RefreshAsync();
@@ -164,7 +191,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] async Task DeleteInstance()
     {
         if (SelectedInstance is null) return;
-        if (!await Dialogs.ConfirmAsync("刪除實例", $"確定刪除實例「{SelectedInstance.Name}」？存檔與模組也會一併刪除。", "刪除")) return;
+        if (!await Dialogs.ConfirmAsync(Loc.T("Common.048"), Loc.T("MainViewModel.005", SelectedInstance.Name), Loc.T("Common.007"))) return;
         if (SelectedInstance is null) return;
         await _instances.DeleteAsync(SelectedInstance.Id);
         SelectedInstance = null;
@@ -174,7 +201,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] async Task DeleteAccount()
     {
         if (SelectedAccount is null) return;
-        if (!await Dialogs.ConfirmAsync("刪除帳號", $"確定刪除帳號「{SelectedAccount.Name}」？", "刪除")) return;
+        if (!await Dialogs.ConfirmAsync(Loc.T("Common.005"), Loc.T("Common.006", SelectedAccount.Name), Loc.T("Common.007"))) return;
         if (SelectedAccount is null) return;
         await _accounts.RemoveAsync(SelectedAccount.Id);
         await RefreshAsync();
@@ -182,7 +209,7 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand] async Task OpenContent()
     {
-        await ShowPage("模組與內容 (Modrinth)", "搜尋、安裝與管理模組、光影、資源包、整合包", new ContentView(SelectedInstance, new ModrinthService(_instances)));
+        await ShowPage(Loc.T("MainViewModel.006"), Loc.T("MainViewModel.007"), new ContentView(SelectedInstance, new ModrinthService(_instances)));
         await RefreshAsync();
     }
 
@@ -191,14 +218,14 @@ public partial class MainViewModel : ObservableObject
         (Application.Current.MainWindow as MainWindow)?.ShowPage(title, footer, page, scroll: scroll) ?? Task.CompletedTask;
 
     [RelayCommand] Task OpenServers() =>
-        ShowPage("伺服器查找", "收藏伺服器並查詢即時狀態", new ServerPage());
+        ShowPage(Loc.T("Common.060"), Loc.T("Common.061"), new ServerPage());
 
     [RelayCommand] Task OpenLog() =>
-        ShowPage("遊戲日誌", "遊戲輸出與啟動錯誤", new LogPage());
+        ShowPage(Loc.T("Common.062"), Loc.T("MainViewModel.008"), new LogPage());
 
     [RelayCommand] async Task OpenCurseForge()
     {
-        await ShowPage("CurseForge 內容與整合包", "搜尋並安裝 CurseForge 內容", new CurseForgePage(_instances, SelectedInstance));
+        await ShowPage(Loc.T("MainViewModel.009"), Loc.T("MainViewModel.010"), new CurseForgePage(_instances, SelectedInstance));
         await RefreshAsync();
     }
 
@@ -216,66 +243,66 @@ public partial class MainViewModel : ObservableObject
         try
         {
             UpdateService.CleanupOld();
-            if (manual) Status = "檢查更新中…";
+            if (manual) Status = Loc.T("MainViewModel.011");
             var up = await UpdateService.CheckAsync(AppInfo.Version);
             UpdateSettings.MarkChecked();
-            if (up is null) { Status = manual ? "目前已是最新版本" : "待命"; return; }
+            if (up is null) { Status = manual ? Loc.T("MainViewModel.012") : Loc.T("MainViewModel.001"); return; }
             if (!manual && UpdateSettings.SkipTag == up.Tag) return;
 
             var notes = up.Notes.Length > 500 ? up.Notes[..500] + "…" : up.Notes;
-            var ans = await Dialogs.ChoiceAsync("有新版本",
-                $"發現新版本 {up.Tag}（目前 {AppInfo.Version}）\n\n{notes}\n\n" +
-                $"（會驗證檔案雜湊{(UpdateService.SignatureEnabled ? "與簽章" : "")}；更新時會關閉並重新啟動啟動器，請先關閉遊戲。）",
-                "下載並更新", "稍後", "略過這個版本");
+            var ans = await Dialogs.ChoiceAsync(Loc.T("MainViewModel.013"),
+                Loc.T("MainViewModel.014", up.Tag, AppInfo.Version, notes) +
+                Loc.T("MainViewModel.015", (UpdateService.SignatureEnabled ? Loc.T("MainViewModel.031") : "")),
+                Loc.T("MainViewModel.016"), Loc.T("MainViewModel.017"), Loc.T("MainViewModel.018"));
             if (ans == 2) { UpdateSettings.SkipTag = up.Tag; return; }
             if (ans != 0) return;
 
-            IsBusy = true; Status = "下載更新…"; ProgressPercent = 0;
+            IsBusy = true; Status = Loc.T("MainViewModel.019"); ProgressPercent = 0;
             var dir = await UpdateService.DownloadAndVerifyAsync(up, new Progress<double>(p => ProgressPercent = p));
-            Status = "驗證完成，重新啟動中…";
+            Status = Loc.T("MainViewModel.020");
             UpdateService.ApplyAndRestart(dir);
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
-            GameLog.Append("更新失敗：" + ex.Message);
-            if (manual) Status = "更新失敗：" + ex.Message;
+            GameLog.Append(Loc.T("MainViewModel.021") + ex.Message);
+            if (manual) Status = Loc.T("MainViewModel.021") + ex.Message;
         }
         finally { IsBusy = false; }
     }
 
     [RelayCommand] Task OpenMaps()
     {
-        if (SelectedInstance is null) { Status = "請先選一個實例（地圖會放進這個實例的 saves 資料夾）"; return Task.CompletedTask; }
-        return ShowPage("地圖管理", "匯入、備份與瀏覽地圖", new MapsPage(_instances, SelectedInstance));
+        if (SelectedInstance is null) { Status = Loc.T("MainViewModel.022"); return Task.CompletedTask; }
+        return ShowPage(Loc.T("Common.037"), Loc.T("Common.038"), new MapsPage(_instances, SelectedInstance));
     }
 
     [RelayCommand] async Task OpenAccounts()
     {
-        await ShowPage("帳號管理", "離線／Microsoft 帳號與重新命名", new AccountPage(_accounts));
+        await ShowPage(Loc.T("Common.063"), Loc.T("Common.064"), new AccountPage(_accounts));
         await RefreshAsync();
     }
 
     [RelayCommand] async Task OpenLauncherSettings()
     {
-        await ShowPage("啟動器設定", "配色、素材與更新", new LauncherSettingsPage(this), scroll: true);
+        await ShowPage(Loc.T("Common.065"), Loc.T("MainViewModel.023"), new LauncherSettingsPage(this));   // 頁面自己有 ScrollViewer，不要再包一層（雙層會吃掉滾輪）
         await RefreshAsync();
     }
 
     [RelayCommand] Task OpenInstancePicker() =>
-        (Application.Current.MainWindow as MainWindow)?.ShowModal("選擇實例", close => new InstancePickerPanel(this, close), 420) ?? Task.CompletedTask;
+        (Application.Current.MainWindow as MainWindow)?.ShowModal(Loc.T("MainViewModel.024"), close => new InstancePickerPanel(this, close), 420) ?? Task.CompletedTask;
 
     [RelayCommand] Task OpenSeedMap() =>
-        ShowPage("種子地圖", "結構與群系座標查詢", new SeedMapPage(SelectedInstance));
+        ShowPage(Loc.T("Common.066"), Loc.T("Common.067"), new SeedMapPage(SelectedInstance));
 
     [RelayCommand] Task OpenTerracotta() =>
-        ShowPage("P2P 連線（陶瓦聯機）", "開房、加入房間與查看連線狀態", new TerracottaPage(_terracotta), scroll: true);
+        ShowPage(Loc.T("MainViewModel.025"), Loc.T("Common.068"), new TerracottaPage(_terracotta));   // 同上
 
     /// 啟動器關閉時結束陶瓦行程
     public void Shutdown() => _terracotta.StopBlocking();
 
     [RelayCommand] Task OpenRoom() =>
-        ShowPage("EasyTier 房間", "進階虛擬區域網路連線", new RoomPage(_easyTier), scroll: true);
+        ShowPage(Loc.T("Common.069"), Loc.T("Common.070"), new RoomPage(_easyTier));   // 同上
 
     [RelayCommand] void AddMusicFolder()
     {
@@ -291,12 +318,12 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            Status = "請在彈出的視窗登入 Microsoft 帳號…";
+            Status = Loc.T("Common.002");
             var acc = await _accounts.AddMicrosoftAsync();
             await RefreshAsync();
-            Status = $"已新增正版帳號：{acc.Name}";
+            Status = Loc.T("Common.003", acc.Name);
         }
-        catch (Exception ex) { Status = "登入失敗：" + ex.Message; }
+        catch (Exception ex) { Status = Loc.T("Common.004") + ex.Message; }
     }
 
     [RelayCommand] async Task AddOfflineAccount()
@@ -307,7 +334,7 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand] Task OpenSettings()
     {
-        if (SelectedInstance is null) { Status = "請先在左邊清單選一個實例（沒有實例的話先按「新增實例」）"; return Task.CompletedTask; }
+        if (SelectedInstance is null) { Status = Loc.T("MainViewModel.026"); return Task.CompletedTask; }
         return OpenSettingsFor(SelectedInstance.Id);
     }
 
@@ -341,13 +368,13 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] async Task AddCard()
     {
         var inst = SelectedInstance;
-        if (inst is null) { Status = "請先在左邊清單選一個實例（沒有實例的話先按「新增實例」）"; return; }
+        if (inst is null) { Status = Loc.T("MainViewModel.026"); return; }
         var acc = SelectedAccount ?? Accounts.FirstOrDefault();
-        if (acc is null) { Status = "請先建立帳號，才能新增快捷卡片"; return; }
+        if (acc is null) { Status = Loc.T("MainViewModel.027"); return; }
         inst.QuickCards.Add(new QuickLaunchCard { AccountId = acc.Id });
         await _instances.SaveAsync(inst);
         await RefreshAsync();
-        Status = $"已新增卡片：{acc.DisplayName}";
+        Status = Loc.T("MainViewModel.028", acc.DisplayName);
     }
 
     [RelayCommand] Task Launch() =>
@@ -355,7 +382,7 @@ public partial class MainViewModel : ObservableObject
 
     async Task RunLaunch(Guid instanceId, Guid? accountOverride, string? server = null)
     {
-        if (IsBusy) { Status = "正在啟動中，請稍候…"; return; }
+        if (IsBusy) { Status = Loc.T("MainViewModel.029"); return; }
         // 插件事件：只給名稱、版本、載入器（有 hooks 權限且訂閱了的插件才會收到）
         if (Instances.FirstOrDefault(i => i.Id == instanceId) is { } launching)
             (Application.Current.MainWindow as MainWindow)?.Plugins.Emit("instance.launch", new System.Text.Json.Nodes.JsonObject
@@ -366,9 +393,9 @@ public partial class MainViewModel : ObservableObject
             var prog = new Progress<(string Stage, double Percent)>(p =>
             { Status = $"{p.Stage} {p.Percent:0}%"; ProgressPercent = Math.Clamp(p.Percent, 0, 100); });
             var pid = await _launcher.LaunchAsync(instanceId, prog, default, accountOverride, server);
-            Status = $"已啟動 (PID {pid})";
+            Status = Loc.T("MainViewModel.030", pid);
         }
-        catch (Exception ex) { Status = "錯誤：" + ex.Message; }
+        catch (Exception ex) { Status = Loc.T("Common.071") + ex.Message; }
         finally { IsBusy = false; ProgressPercent = 0; }
     }
 }

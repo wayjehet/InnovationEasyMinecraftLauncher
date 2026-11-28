@@ -1,3 +1,4 @@
+using IEML.Core.Services;
 namespace IEML.App;
 
 public enum RState { Playing, Shop, Dead, Won }
@@ -409,20 +410,20 @@ public class RoguelikeGame
     {
         var pool = new List<ShopItem>
         {
-            Item("鑽石箭頭", "傷害 +2", 12, g => g.Dmg += 2),
-            Item("快手", "射速 +0.35／秒", 14, g => g.FireRate += 0.35),
-            Item("鷹眼", "射程 +40", 10, g => g.Range += 40),
-            Item("金蘋果", "最大生命 +6，並回復 6", 12, g => { g.MaxHp += 6; g.Hp = Math.Min(g.MaxHp, g.Hp + 6); }),
-            Item("皮革靴", "移動速度 +12", 10, g => g.Speed += 12),
-            Item("鐵胸甲", "護甲 +2", 14, g => g.Armor += 2),
-            Item("磁石", "拾取範圍 +35", 8, g => g.Pickup += 35),
-            Item("再生藥水", "每秒回復 +0.5", 14, g => g.Regen += 0.5),
-            Item("附魔重弩", "傷害 +5，射速 -0.25（最低 0.6）", 16, g => { g.Dmg += 5; g.FireRate = Math.Max(0.6, g.FireRate - 0.25); }),
-            Item("疾風弓", "射速 +0.8，傷害 -1（最低 1）", 16, g => { g.FireRate += 0.8; g.Dmg = Math.Max(1, g.Dmg - 1); }),
-            Item("龜殼", "護甲 +4，移動速度 -15（最低 80）", 14, g => { g.Armor += 4; g.Speed = Math.Max(80, g.Speed - 15); }),
+            Item(Loc.T("RoguelikeGame.001"), Loc.T("RoguelikeGame.002"), 12, g => g.Dmg += 2),
+            Item(Loc.T("RoguelikeGame.003"), Loc.T("RoguelikeGame.004"), 14, g => g.FireRate += 0.35),
+            Item(Loc.T("RoguelikeGame.005"), Loc.T("RoguelikeGame.006"), 10, g => g.Range += 40),
+            Item(Loc.T("RoguelikeGame.007"), Loc.T("RoguelikeGame.008"), 12, g => { g.MaxHp += 6; g.Hp = Math.Min(g.MaxHp, g.Hp + 6); }),
+            Item(Loc.T("RoguelikeGame.009"), Loc.T("RoguelikeGame.010"), 10, g => g.Speed += 12),
+            Item(Loc.T("RoguelikeGame.011"), Loc.T("RoguelikeGame.012"), 14, g => g.Armor += 2),
+            Item(Loc.T("RoguelikeGame.013"), Loc.T("RoguelikeGame.014"), 8, g => g.Pickup += 35),
+            Item(Loc.T("RoguelikeGame.015"), Loc.T("RoguelikeGame.016"), 14, g => g.Regen += 0.5),
+            Item(Loc.T("RoguelikeGame.017"), Loc.T("RoguelikeGame.018"), 16, g => { g.Dmg += 5; g.FireRate = Math.Max(0.6, g.FireRate - 0.25); }),
+            Item(Loc.T("RoguelikeGame.019"), Loc.T("RoguelikeGame.020"), 16, g => { g.FireRate += 0.8; g.Dmg = Math.Max(1, g.Dmg - 1); }),
+            Item(Loc.T("RoguelikeGame.021"), Loc.T("RoguelikeGame.022"), 14, g => { g.Armor += 4; g.Speed = Math.Max(80, g.Speed - 15); }),
         };
-        if (Multi < 4) pool.Add(Item("雙重射擊", "每次多射 1 支箭，傷害 ×0.85", 30, g => { g.Multi++; g.Dmg = Math.Max(1, Math.Round(g.Dmg * 0.85, 1)); }));
-        if (Pierce < 4) pool.Add(Item("穿透箭", "箭多穿透 1 個敵人", 18, g => g.Pierce++));
+        if (Multi < 4) pool.Add(Item(Loc.T("RoguelikeGame.023"), Loc.T("RoguelikeGame.024"), 30, g => { g.Multi++; g.Dmg = Math.Max(1, Math.Round(g.Dmg * 0.85, 1)); }));
+        if (Pierce < 4) pool.Add(Item(Loc.T("RoguelikeGame.025"), Loc.T("RoguelikeGame.026"), 18, g => g.Pierce++));
 
         Offers.Clear();
         double scale = 1 + 0.12 * (Wave - 1);

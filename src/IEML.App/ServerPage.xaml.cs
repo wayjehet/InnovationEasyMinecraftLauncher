@@ -18,11 +18,11 @@ public partial class ServerPage : UserControl
 
     static string Fmt(ServerStatus s) => s.Online
         ? $"● {s.Address}  {s.Players}/{s.MaxPlayers}  {s.LatencyMs}ms  [{s.Version}]  {s.Motd.Replace('\n', ' ')}"
-        : $"○ {s.Address}  離線或無法連線";
+        : Loc.T("ServerPage.005", s.Address);
 
     async void Ping_Click(object s, RoutedEventArgs e)
     {
-        Result.Text = "查詢中…";
+        Result.Text = Loc.T("Common.054");
         Result.Text = Fmt(await _svc.PingAsync(AddrBox.Text));
     }
 
@@ -33,7 +33,7 @@ public partial class ServerPage : UserControl
         await RefreshAsync();
     }
 
-    void Browse_Click(object s, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.ShowPage("公開伺服器", "瀏覽公開的 Minecraft 伺服器", new PublicServerPage(), push: true);
+    void Browse_Click(object s, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.ShowPage(Loc.T("ServerPage.006"), Loc.T("ServerPage.007"), new PublicServerPage(), push: true);
 
     async void Refresh_Click(object s, RoutedEventArgs e) => await RefreshAsync();
 

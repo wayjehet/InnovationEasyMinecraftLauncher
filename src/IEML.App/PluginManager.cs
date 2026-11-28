@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using IEML.Core.Models;
 using IEML.Core.Plugins;
+using IEML.Core.Services;
 namespace IEML.App;
 
 /// 插件管理：掃描、啟停、授權、事件派送，以及插件能呼叫的「主程式能力」（都只會從 PluginRuntime.Handle 進來，那裡已過 PluginGate）。
@@ -55,7 +56,7 @@ public sealed class PluginManager
             {
                 st.Granted.Remove(Perm.Exec);                                 // 協議／插件版本／exec 清單變了 → 要重新同意
                 st.ExecAgreement = null;
-                Log(p.Manifest.Id, "exec 的同意紀錄已失效（插件更新或清單變更），需要重新同意。");
+                Log(p.Manifest.Id, Loc.T("PluginManager.001"));
             }
             if (st.Enabled) StartPlugin(p);
         }
@@ -144,7 +145,7 @@ public sealed class PluginManager
     public void SetSecret(string pluginId, string name, string value)
     {
         var p = Installed.FirstOrDefault(x => x.Manifest.Id == pluginId);
-        if (p is null || !p.Manifest.Secrets.Any(s => s.Name == name)) throw new ArgumentException("這個插件沒有宣告這把金鑰");
+        if (p is null || !p.Manifest.Secrets.Any(s => s.Name == name)) throw new ArgumentException(Loc.T("PluginManager.002"));
         _vault.Set(pluginId, name, value);
     }
 
@@ -174,7 +175,7 @@ public sealed class PluginManager
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
             if (!rt.Loaded || !rt.Pages.TryGetValue(pageId, out var info)) return;
-            (Application.Current.MainWindow as MainWindow)?.ShowPage($"{info.Title}", $"插件「{rt.Plugin.Manifest.Name}」提供的頁面", new PluginPageView(rt, pageId), push: true);
+            (Application.Current.MainWindow as MainWindow)?.ShowPage($"{info.Title}", Loc.T("PluginManager.003", rt.Plugin.Manifest.Name), new PluginPageView(rt, pageId), push: true);
         });
 
     // ───────────── 插件能讀到的資料（都是最小集合） ─────────────
@@ -201,7 +202,7 @@ public sealed class PluginManager
     }
 
     public string GetToken() => _vm.GetSelectedAccountToken()
-        ?? throw new InvalidOperationException("目前選的不是正版帳號，或取得權杖失敗／逾時。");
+        ?? throw new InvalidOperationException(Loc.T("PluginManager.004"));
 
     /// 1.0 的同步 http.get：現在改走 PluginHttpClient（同樣只允許 https、manifest 網域、不跟轉址，
     /// 並且連線當下檢查實際 IP，擋掉 localhost／內網）。會阻塞介面執行緒到完成（1.0 的取捨；2.0 請用 ieml.http.request）。
@@ -209,7 +210,7 @@ public sealed class PluginManager
     {
         var spec = new HttpRequestSpec { Method = "GET", Url = url, TimeoutMs = 10_000 };
         var task = Task.Run(() => PluginHttpClient.SendAsync(m.Id, m.NetworkHosts, spec, null, null, CancellationToken.None));
-        try { if (!task.Wait(TimeSpan.FromSeconds(12))) throw new TimeoutException("請求逾時"); }
+        try { if (!task.Wait(TimeSpan.FromSeconds(12))) throw new TimeoutException(Loc.T("PluginManager.005")); }
         catch (AggregateException ae) { throw ae.InnerException ?? ae; }
         var r = task.Result;
         return new JsonObject { ["status"] = r.Status, ["body"] = r.Body };

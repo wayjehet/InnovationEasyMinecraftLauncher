@@ -1,4 +1,5 @@
 using IEML.Core.Models;
+using IEML.Core.Services;
 namespace IEML.Core.Contracts;
 
 public interface IAccountService
@@ -34,9 +35,9 @@ public enum ContentKind { Mod, ResourcePack, Shader, Modpack }
 public record ContentHit(string ProjectId, string Title, string Description, string? IconUrl, ContentKind Kind,
     long Downloads = 0, string? Author = null)
 {
-    public string DownloadsText => Downloads >= 1_000_000 ? $"{Downloads / 1_000_000.0:0.#}M 下載"
-        : Downloads >= 1_000 ? $"{Downloads / 1_000.0:0.#}K 下載" : $"{Downloads} 下載";
-    public string AuthorText => string.IsNullOrEmpty(Author) ? "" : "作者：" + Author;
+    public string DownloadsText => Downloads >= 1_000_000 ? Loc.T("Common.091", (Downloads / 1_000_000.0).ToString("0.#"))
+        : Downloads >= 1_000 ? Loc.T("Common.092", (Downloads / 1_000.0).ToString("0.#")) : Loc.T("Common.093", Downloads);
+    public string AuthorText => string.IsNullOrEmpty(Author) ? "" : Loc.T("Contracts.001") + Author;
 }
 /// <summary>Modrinth 搜尋條件。Sort：relevance / downloads / follows / newest / updated。Environment：null / client / server。</summary>
 public record ModrinthQuery(string Text, ContentKind Kind, string? McVersion = null, string? Loader = null,

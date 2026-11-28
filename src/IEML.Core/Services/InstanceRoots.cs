@@ -54,7 +54,7 @@ public static class InstanceRoots
 
     static bool Same(string a, string b) => string.Equals(Norm(a), Norm(b), StringComparison.OrdinalIgnoreCase);
 
-    public static InstanceRoot Default => new() { Name = "預設", Path = AppPaths.Instances };
+    public static InstanceRoot Default => new() { Name = Loc.T("InstanceRoots.001"), Path = AppPaths.Instances };
 
     public static IReadOnlyList<InstanceRoot> All
     {
@@ -88,9 +88,9 @@ public static class InstanceRoots
     /// 添加一個目錄（不存在會嘗試建立）。名稱留空＝用資料夾名。
     public static InstanceRoot Add(string path, string? name = null)
     {
-        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("路徑是空的");
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException(Loc.T("InstanceRoots.002"));
         var full = Norm(path);
-        if (All.Any(r => Same(r.Path, full))) throw new InvalidOperationException("這個目錄已經在清單裡了");
+        if (All.Any(r => Same(r.Path, full))) throw new InvalidOperationException(Loc.T("InstanceRoots.003"));
         Directory.CreateDirectory(full);
         var root = new InstanceRoot
         {
@@ -106,7 +106,7 @@ public static class InstanceRoots
     /// 從清單移除（不刪檔案；該目錄裡的實例不再顯示）。預設目錄不能移除。
     public static void Remove(string path)
     {
-        if (Same(path, AppPaths.Instances)) throw new InvalidOperationException("預設目錄不能移除");
+        if (Same(path, AppPaths.Instances)) throw new InvalidOperationException(Loc.T("InstanceRoots.004"));
         var s = Load();
         lock (Gate)
         {
@@ -117,16 +117,26 @@ public static class InstanceRoots
         Changed?.Invoke();
     }
 
+    /// 這個目錄是不是傳統目錄（有 versions 資料夾，例如 .minecraft）。
+    public static bool IsLegacy(InstanceRoot r) => LegacyInstances.IsLegacyRoot(r.Path);
+
     public static void SetActive(string path)
     {
+        if (LegacyInstances.IsLegacyRoot(path))
+            throw new InvalidOperationException(Loc.T("InstanceRoots.005"));
         var s = Load();
         lock (Gate) { s.Active = Same(path, AppPaths.Instances) ? null : Norm(path); Save(); }
         Changed?.Invoke();
     }
 
+    /// 某個實例所屬的實例目錄（傳統目錄的版本回傳 .minecraft 本身，不是 versions）。
+    public static string RootOf(Guid id) =>
+        LegacyInstances.TryGet(id, out var legacy) ? legacy.Root : System.IO.Path.GetDirectoryName(DirFor(id)) ?? "";
+
     /// 某個實例的資料夾：已存在就回傳實際位置；不存在（新實例）就回傳「目前使用目錄」底下的位置。
     public static string DirFor(Guid id)
     {
+        if (LegacyInstances.TryGet(id, out var legacy)) return legacy.Dir;       // 傳統目錄：遊戲目錄＝versions\<名稱>
         var n = id.ToString("N");
         foreach (var r in All)
         {

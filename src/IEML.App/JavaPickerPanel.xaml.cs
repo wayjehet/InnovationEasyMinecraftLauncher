@@ -23,17 +23,17 @@ public partial class JavaPickerPanel : UserControl
 
     async Task LoadAsync(bool refresh)
     {
-        InfoText.Text = "偵測中…";
+        InfoText.Text = Loc.T("JavaPickerPanel.001");
         try
         {
             var req = await _svc.GetRequiredMajorAsync(_mc);
             var list = await _svc.DetectLocalAsync(refresh);
             List.ItemsSource = list;
             var has = list.Any(j => j.Major == req);
-            InfoText.Text = $"Minecraft {(_mc.Length == 0 ? "（未填版本）" : _mc)} 需要 Java {req}。" +
-                            (has ? "本機有符合的版本。" : list.Any(j => j.Major > req) ? "本機沒有符合的版本，只有較高版本。" : "本機沒有可用的版本，啟動時會自動下載。");
+            InfoText.Text = Loc.T("JavaPickerPanel.006", (_mc.Length == 0 ? Loc.T("JavaPickerPanel.012") : _mc), req) +
+                            (has ? Loc.T("JavaPickerPanel.007") : list.Any(j => j.Major > req) ? Loc.T("JavaPickerPanel.008") : Loc.T("JavaPickerPanel.009"));
         }
-        catch (Exception ex) { InfoText.Text = "偵測失敗：" + ex.Message; }
+        catch (Exception ex) { InfoText.Text = Loc.T("JavaPickerPanel.010") + ex.Message; }
     }
 
     void Cancel_Click(object s, RoutedEventArgs e) => _close(false);
@@ -44,7 +44,7 @@ public partial class JavaPickerPanel : UserControl
 
     void Pick_Click(object s, RoutedEventArgs e)
     {
-        if (List.SelectedItem is not JavaInstall j) { InfoText.Text = "請先選一個，或按「自動」。"; return; }
+        if (List.SelectedItem is not JavaInstall j) { InfoText.Text = Loc.T("JavaPickerPanel.011"); return; }
         SelectedPath = j.Path; _close(true);
     }
 

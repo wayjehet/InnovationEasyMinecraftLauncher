@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using IEML.Core.Plugins;
 using Jint;
+using IEML.Core.Services;
 namespace IEML.App;
 
 static class J
@@ -48,8 +49,8 @@ public sealed class PluginRuntime : IDisposable
         {
             var main = Path.GetFullPath(Path.Combine(Plugin.Dir, Plugin.Manifest.Main));
             if (!main.StartsWith(Path.GetFullPath(Plugin.Dir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("main 不在插件資料夾內");
-            if (new FileInfo(main).Length > 512 * 1024) throw new InvalidDataException("main.js 太大（上限 512 KB）");
+                throw new InvalidDataException(Loc.T("PluginRuntime.001"));
+            if (new FileInfo(main).Length > 512 * 1024) throw new InvalidDataException(Loc.T("PluginRuntime.002"));
 
             _cts = new CancellationTokenSource();
             _engine = new Engine(o =>
@@ -69,7 +70,7 @@ public sealed class PluginRuntime : IDisposable
         }
         catch (Exception ex)
         {
-            LastError = "載入失敗：" + ex.Message;
+            LastError = Loc.T("PluginRuntime.003") + ex.Message;
             _mgr.Log(Plugin.Manifest.Id, LastError);
             Stop();
             return false;
@@ -98,7 +99,7 @@ public sealed class PluginRuntime : IDisposable
         }
         catch (Exception ex)
         {
-            _mgr.Log(Plugin.Manifest.Id, $"{method} 被拒絕或失敗：{ex.Message}");
+            _mgr.Log(Plugin.Manifest.Id, Loc.T("PluginRuntime.004", method, ex.Message));
             return new JsonObject { ["__error"] = ex.Message }.ToJsonString();   // 變成 JS 的 Error，插件可 try/catch
         }
     }
@@ -120,8 +121,8 @@ public sealed class PluginRuntime : IDisposable
             case "ui.registerPage":
             {
                 var pid = J.S(J.Get(a, "id"));
-                if (pid is null || !PageId.IsMatch(pid)) throw new ArgumentException("頁面 id 只能用小寫英數、底線、連字號（1–40 字）");
-                if (Pages.Count >= 20 && !Pages.ContainsKey(pid)) throw new InvalidOperationException("頁面數量太多（上限 20）");
+                if (pid is null || !PageId.IsMatch(pid)) throw new ArgumentException(Loc.T("PluginRuntime.005"));
+                if (Pages.Count >= 20 && !Pages.ContainsKey(pid)) throw new InvalidOperationException(Loc.T("PluginRuntime.006"));
                 Pages[pid] = (J.Clip(J.S(J.Get(a, "title")) ?? pid, 60), J.Clip(J.S(J.Get(a, "subtitle")), 120));
                 _mgr.RaiseChanged();
                 return null;
@@ -130,7 +131,7 @@ public sealed class PluginRuntime : IDisposable
             case "ui.openPage":
             {
                 var pid = J.S(a) ?? "";
-                if (!Pages.ContainsKey(pid)) throw new ArgumentException("沒有這個頁面");
+                if (!Pages.ContainsKey(pid)) throw new ArgumentException(Loc.T("PluginRuntime.007"));
                 _mgr.OpenPageDeferred(this, pid);      // 延後到目前的腳本執行完才開，避免引擎重入
                 return null;
             }
@@ -161,7 +162,7 @@ public sealed class PluginRuntime : IDisposable
             {
                 int cb = J.I(J.Get(a, "cb")); var t = DialogTitle(a); var msg = J.Clip(J.S(J.Get(a, "message")), 800);
                 var buttons = (J.Get(a, "buttons") as JsonArray)?.Select(x => J.Clip(J.S(x), 30)).Where(s => s.Length > 0).Take(4).ToArray() ?? Array.Empty<string>();
-                if (buttons.Length == 0) throw new ArgumentException("至少要有一個按鈕");
+                if (buttons.Length == 0) throw new ArgumentException(Loc.T("PluginRuntime.008"));
                 DialogQuota();
                 _ = Ask();
                 async Task Ask() { int i; try { i = await Dialogs.ChoiceAsync(t, msg, buttons); } finally { _dialogOpen = false; } Callback(cb, JsonValue.Create(i)); }
@@ -174,10 +175,10 @@ public sealed class PluginRuntime : IDisposable
             case "storage.set":
             {
                 var key = J.Clip(J.S(J.Get(a, "key")), 100); var val = J.S(J.Get(a, "value")) ?? "";
-                if (key.Length == 0) throw new ArgumentException("key 不能是空的");
+                if (key.Length == 0) throw new ArgumentException(Loc.T("PluginRuntime.009"));
                 var d = Data();
                 var next = new Dictionary<string, string>(d) { [key] = val };
-                if (next.Sum(kv => kv.Key.Length + kv.Value.Length) > StorageLimit) throw new InvalidOperationException("儲存空間已滿（上限 200 KB）");
+                if (next.Sum(kv => kv.Key.Length + kv.Value.Length) > StorageLimit) throw new InvalidOperationException(Loc.T("PluginRuntime.010"));
                 _data = next; SaveData();
                 return null;
             }
@@ -204,7 +205,7 @@ public sealed class PluginRuntime : IDisposable
                         var r = await PluginHttpClient.SendAsync(id, Plugin.Manifest.NetworkHosts, spec, _mgr.Vault, null, _cts.Token);
                         CallbackResult(cb, null, HttpJson(r));
                     }
-                    catch (Exception ex) { _mgr.Log(id, $"http.request 失敗：{ex.Message}"); CallbackResult(cb, ex.Message, null); }
+                    catch (Exception ex) { _mgr.Log(id, Loc.T("PluginRuntime.011", ex.Message)); CallbackResult(cb, ex.Message, null); }
                 }
                 return null;
             }
@@ -222,13 +223,13 @@ public sealed class PluginRuntime : IDisposable
                         {
                             // 串流進行中權限被撤銷、或插件被停用：立刻中止
                             if (!Loaded || !PluginGate.Has(Plugin.Manifest, State, Perm.NetHttp))
-                                throw new PluginDeniedException("網路權限已被撤銷，串流中止");
+                                throw new PluginDeniedException(Loc.T("PluginRuntime.012"));
                             Callback(dcb, JsonValue.Create(data), keep: true);
                             return Task.CompletedTask;
                         }, null, _cts.Token);
                         CallbackResult(cb, null, HttpJson(r));
                     }
-                    catch (Exception ex) { _mgr.Log(id, $"http.stream 失敗：{ex.Message}"); CallbackResult(cb, ex.Message, null); }
+                    catch (Exception ex) { _mgr.Log(id, Loc.T("PluginRuntime.013", ex.Message)); CallbackResult(cb, ex.Message, null); }
                 }
                 return null;
             }
@@ -238,21 +239,21 @@ public sealed class PluginRuntime : IDisposable
             {
                 int cb = J.I(J.Get(a, "cb"));
                 var execId = J.S(J.Get(a, "id")) ?? "";
-                var args = (J.Get(a, "args") as JsonArray)?.Select(x => J.S(x) ?? throw new ArgumentException("exec 參數必須是字串")).ToList() ?? new List<string>();
+                var args = (J.Get(a, "args") as JsonArray)?.Select(x => J.S(x) ?? throw new ArgumentException(Loc.T("PluginRuntime.014"))).ToList() ?? new List<string>();
                 var tmo = J.I(J.Get(a, "timeoutMs"));
                 var decl = Plugin.Manifest.Exec.FirstOrDefault(d => d.Id == execId)
-                    ?? throw new PluginDeniedException($"這個插件沒有宣告可執行的程式：{execId}");
+                    ?? throw new PluginDeniedException(Loc.T("Common.083", execId));
                 _ = Run();
                 async Task Run()
                 {
                     try
                     {
-                        var shown = args.Count == 0 ? "（無）" : J.Clip(string.Join(" ", args.Select(x => "\"" + J.Clip(x, 80).Replace('\n', ' ').Replace('\r', ' ') + "\"")), 400);
+                        var shown = args.Count == 0 ? Loc.T("PluginRuntime.015") : J.Clip(string.Join(" ", args.Select(x => "\"" + J.Clip(x, 80).Replace('\n', ' ').Replace('\r', ' ') + "\"")), 400);
                         var ok = await Dialogs.ConfirmAsync(
-                            $"插件「{Plugin.Manifest.Name}」要執行外部程式",
-                            $"程式：{decl.Id}（{decl.File}）\n用途：{(decl.Description.Length > 0 ? decl.Description : "（插件沒有說明）")}\n參數：{shown}\n\n外部程式會以你的 Windows 權限執行，沙盒管不到它。只在你信任這個插件時才允許。",
-                            "允許執行", "拒絕");
-                        if (!ok) { CallbackResult(cb, "使用者拒絕執行", null); return; }
+                            Loc.T("PluginRuntime.016", Plugin.Manifest.Name),
+                            Loc.T("PluginRuntime.017", decl.Id, decl.File, (decl.Description.Length > 0 ? decl.Description : Loc.T("PluginRuntime.029")), shown),
+                            Loc.T("PluginRuntime.018"), Loc.T("PluginRuntime.019"));
+                        if (!ok) { CallbackResult(cb, Loc.T("PluginRuntime.020"), null); return; }
                         PluginGate.Authorize(Plugin.Manifest, State, "exec.run");     // 對話框期間權限或同意可能被撤銷，再檢查一次
                         var r = await PluginExecRunner.RunAsync(Plugin.Dir, Plugin.Manifest.Exec, execId, args,
                             tmo > 0 ? TimeSpan.FromMilliseconds(tmo) : null, _cts.Token);
@@ -262,12 +263,12 @@ public sealed class PluginRuntime : IDisposable
                             ["timedOut"] = r.TimedOut, ["outputTruncated"] = r.OutputTruncated
                         });
                     }
-                    catch (Exception ex) { _mgr.Log(id, $"exec.run 失敗：{ex.Message}"); CallbackResult(cb, ex.Message, null); }
+                    catch (Exception ex) { _mgr.Log(id, Loc.T("PluginRuntime.021", ex.Message)); CallbackResult(cb, ex.Message, null); }
                 }
                 return null;
             }
 
-            default: throw new PluginDeniedException("未知的方法：" + method);   // 不該發生（Authorize 已擋）
+            default: throw new PluginDeniedException(Loc.T("PluginRuntime.022") + method);   // 不該發生（Authorize 已擋）
         }
     }
 
@@ -284,7 +285,7 @@ public sealed class PluginRuntime : IDisposable
         };
         if (J.Get(a, "headers") is JsonObject ho)
             foreach (var kv in ho)
-                spec.Headers[kv.Key] = J.S(kv.Value) ?? throw new ArgumentException($"header 值必須是字串：{kv.Key}");
+                spec.Headers[kv.Key] = J.S(kv.Value) ?? throw new ArgumentException(Loc.T("PluginRuntime.023", kv.Key));
         return spec;
     }
 
@@ -296,15 +297,15 @@ public sealed class PluginRuntime : IDisposable
     /// 彈窗不需要權限，所以限制頻率：同時只能有一個在等使用者回應，每分鐘最多 6 個（防洗版、防卡住介面）。
     void DialogQuota()
     {
-        if (_dialogOpen) throw new InvalidOperationException("已經有一個彈窗在等待使用者回應");
+        if (_dialogOpen) throw new InvalidOperationException(Loc.T("PluginRuntime.024"));
         var now = DateTime.UtcNow;
         while (_dialogTimes.Count > 0 && now - _dialogTimes.Peek() > TimeSpan.FromMinutes(1)) _dialogTimes.Dequeue();
-        if (_dialogTimes.Count >= 6) throw new InvalidOperationException("彈窗太頻繁（每分鐘最多 6 個）");
+        if (_dialogTimes.Count >= 6) throw new InvalidOperationException(Loc.T("PluginRuntime.025"));
         _dialogTimes.Enqueue(now);
         _dialogOpen = true;
     }
 
-    string DialogTitle(JsonNode? a) => $"插件「{Plugin.Manifest.Name}」：{J.Clip(J.S(J.Get(a, "title")), 60)}";   // 標明來源，避免插件假冒系統對話框
+    string DialogTitle(JsonNode? a) => Loc.T("PluginRuntime.026", Plugin.Manifest.Name, J.Clip(J.S(J.Get(a, "title")), 60));   // 標明來源，避免插件假冒系統對話框
 
     // ───────────── 儲存（每個插件自己的 data.json） ─────────────
     string DataPath => Path.Combine(Plugin.Dir, "data.json");
@@ -340,7 +341,7 @@ public sealed class PluginRuntime : IDisposable
         }
         catch (Exception ex)
         {
-            LastError = "執行錯誤：" + ex.Message;
+            LastError = Loc.T("PluginRuntime.027") + ex.Message;
             _mgr.Log(Plugin.Manifest.Id, LastError);
             return null;
         }

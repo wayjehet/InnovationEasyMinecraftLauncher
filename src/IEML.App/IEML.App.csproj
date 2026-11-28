@@ -29,6 +29,10 @@
     <Content Include="..\..\third_party\terracotta\*" Link="third_party\terracotta\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- 語言檔（語言系統）：複製到輸出資料夾的 Lang\；使用者也可放進 %AppData%\InnovationEasyLauncher\Lang 逐鍵覆蓋譯文 -->
+    <Content Include="Lang\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- 種子地圖用的 Cubiomes 原生 DLL（native\README.md 說明如何編譯）；有的話建置時複製到輸出資料夾 -->
     <None Include="..\..\native\ieml_cubiomes.dll" Condition="Exists('..\..\native\ieml_cubiomes.dll')" Link="ieml_cubiomes.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
