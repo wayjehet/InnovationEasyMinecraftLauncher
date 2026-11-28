@@ -53,8 +53,8 @@ public static class Dialogs
     }
 
     /// 是／否確認：回傳 true＝使用者按了確定。
-    public static async Task<bool> ConfirmAsync(string title, string message, string yes = Loc.T("Dialogs.001"), string no = Loc.T("Common.034")) =>
-        await ChoiceAsync(title, message, yes, no) == 0;
+    public static async Task<bool> ConfirmAsync(string title, string message, string? yes = null, string? no = null) =>
+        await ChoiceAsync(title, message, yes ?? Loc.T("Dialogs.001"), no ?? Loc.T("Common.034")) == 0;
 
     /// 單純提示（只有「好」）。
     public static Task InfoAsync(string title, string message) => ChoiceAsync(title, message, Loc.T("Dialogs.002"));
