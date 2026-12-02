@@ -19,6 +19,7 @@ public partial class MainWindow : Window
         // 素材換皮：監看素材資料夾，圖片一變動畫面立刻更新；標誌有圖就顯示圖，沒有就顯示文字 IEML
         SkinManager.Instance.Start();
         SkinMotion.Attach(this);   // 視窗最小化時暫停動態圖／影片
+        GameLog.Exited += info => Dispatcher.InvokeAsync(() => OnGameExitedAsync(info));   // 遊戲異常結束時詢問要不要分析原因
         SkinManager.Instance.Changed += ApplyLogo;
         ApplyLogo();
         LoadTheme();
@@ -390,6 +391,23 @@ public partial class MainWindow : Window
         LogoText.Visibility = Logo.Source is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// 遊戲以非 0 代碼結束＝多半是崩潰：問一下要不要分析原因。
+    async Task OnGameExitedAsync(GameLog.LaunchInfo info)
+    {
+        if (info.ExitCode is null or 0 || string.IsNullOrEmpty(info.GameDir)) return;
+        if (!await Dialogs.ConfirmAsync(Loc.T("CrashAnalysis.001"), Loc.T("CrashAnalysis.008", info.ExitCode), Loc.T("CrashAnalysis.009"))) return;
+        await ShowPage(Loc.T("CrashAnalysis.001"), Loc.T("CrashAnalysis.002"), new CrashPage(info.GameDir, info.StartedAt));
+    }
+
+    /// 「更多」裡的崩潰原因分析：分析目前選的實例最近一次崩潰。
+    void OpenCrashAnalysis()
+    {
+        var inst = Vm.SelectedInstance;
+        if (inst is null) { _ = Dialogs.InfoAsync(Loc.T("CrashAnalysis.001"), Loc.T("CrashAnalysis.101")); return; }
+        var dir = new InstanceService().GetInstanceDir(inst.Id);
+        _ = ShowPage(Loc.T("CrashAnalysis.001"), Loc.T("CrashAnalysis.002"), new CrashPage(dir), push: true);
+    }
+
     void SettingsStage_Click(object sender, RoutedEventArgs e)
     {
         if (ToggleNav("settings")) return;
@@ -399,6 +417,7 @@ public partial class MainWindow : Window
         StageActions.ItemHeight = double.NaN;
 
         var panel = new StackPanel { Margin = new Thickness(4) };
+        panel.Children.Add(new GeneralSettingsPanel(Vm));   // 語言、CurseForge 金鑰、檢查更新
         panel.Children.Add(new TextBlock { Text = Loc.T("MainWindow.020"), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) });
         var editor = new ThemeEditor(_theme, () => ApplyTheme());
         panel.Children.Add(Dyn(new TextBlock { Text = Loc.T("MainWindow.021"), Margin = new Thickness(0,0,0,6) }, TextBlock.ForegroundProperty, "MutedBrush"));
@@ -449,14 +468,12 @@ public partial class MainWindow : Window
     {
         if (ToggleNav("download")) return;
         ShowStage(Loc.T("Common.074"), Loc.T("MainWindow.026"));
-        var control = new DownloadStageControl(new InstanceService());
+        var control = new DownloadStageControl(new InstanceService(), Vm.SelectedInstance?.Id);
         control.InstanceCreated += () => _ = Vm.RefreshInstancesPublicAsync();
         control.Margin = new Thickness(0);
-        StageActions.Children.Clear();
-        StageActions.ItemWidth = double.NaN;
-        StageActions.ItemHeight = double.NaN;
-        StageActions.Children.Add(control);
-        StageOverlay.Visibility = Visibility.Visible;
+        StageScroll.Visibility = Visibility.Collapsed;
+        StageHost.Visibility = Visibility.Visible;
+        StageHost.Content = control;
     }
 
     void P2PStage_Click(object sender, RoutedEventArgs e)
@@ -475,7 +492,7 @@ public partial class MainWindow : Window
         // 固定 2 欄 × 3 列，順序固定，不隨視窗大小跑位；最後一格預留
         // 內建 7 項 ＋ 使用者核准過的插件釘選入口（每格都會標明來源插件）
         var pins = Plugins.ResolvePins().Visible;
-        int rows = Math.Max(4, (7 + pins.Count + 1) / 2);
+        int rows = Math.Max(4, (8 + pins.Count + 2) / 2);
         var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Rows = rows, Height = rows * 84, VerticalAlignment = VerticalAlignment.Top };
         void Add(string t, string d, ICommand cmd)
         {
@@ -497,6 +514,7 @@ public partial class MainWindow : Window
         }
         Add(Loc.T("Common.060"), Loc.T("Common.061"), Vm.OpenServersCommand);
         Add(Loc.T("Common.062"), Loc.T("MainWindow.030"), Vm.OpenLogCommand);
+        Add(Loc.T("CrashAnalysis.001"), Loc.T("CrashAnalysis.002"), new CommunityToolkit.Mvvm.Input.RelayCommand(OpenCrashAnalysis));
         Add(Loc.T("Common.066"), Loc.T("Common.067"), Vm.OpenSeedMapCommand);
         Add(Loc.T("Common.037"), Loc.T("Common.038"), Vm.OpenMapsCommand);
         Add(Loc.T("Common.063"), Loc.T("Common.064"), Vm.OpenAccountsCommand);

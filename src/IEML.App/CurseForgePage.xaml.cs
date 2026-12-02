@@ -19,6 +19,11 @@ public partial class CurseForgePage : UserControl
         _svc = new CurseForgeService(instances);
         _inst = inst;
         InitializeComponent(); DataContext = this;
+        Detail.BackRequested += () =>
+        {
+            DetailScroll.Visibility = Visibility.Collapsed;
+            MainPanel.Visibility = Visibility.Visible;
+        };
         Info.Text = inst is null
             ? Loc.T("CurseForgePage.004")
             : Loc.T("CurseForgePage.005", inst.Name, inst.McVersion, inst.Loader);
@@ -65,29 +70,13 @@ public partial class CurseForgePage : UserControl
             string.Join("\n", r.ManualFiles.Take(12)) + (r.ManualFiles.Count > 12 ? "\n…" : ""));
     }
 
-    async void Install_Click(object s, RoutedEventArgs e)
+    async void ResultsList_SelectionChanged(object s, SelectionChangedEventArgs e)
     {
-        if (((FrameworkElement)s).DataContext is not ContentHit hit) return;
-        if (_busy) { StatusText.Text = Loc.T("CurseForgePage.012"); return; }
-        _busy = true; Bar.Value = 0; Bar.Visibility = Visibility.Visible;
-        try
-        {
-            var prog = MakeProgress(hit.Title);
-            if (hit.Kind == ContentKind.Modpack)
-            {
-                var r = await _svc.InstallModpackAsync(hit.ProjectId, prog);
-                StatusText.Text = Loc.T("CurseForgePage.013", r.PackName, r.Installed);
-                ShowManual(r);
-            }
-            else
-            {
-                if (_inst is null) { StatusText.Text = Loc.T("Common.023"); return; }
-                var r = await _svc.InstallFileAsync(_inst.Id, hit.ProjectId, hit.Kind, prog);
-                StatusText.Text = Loc.T("CurseForgePage.014", hit.Title, string.Join("、", r.Files));
-            }
-        }
-        catch (Exception ex) { StatusText.Text = Loc.T("Common.028") + ex.Message; }
-        finally { _busy = false; Bar.Visibility = Visibility.Collapsed; }
+        if (ResultsList.SelectedItem is not ContentHit hit) return;
+        ResultsList.SelectedItem = null;
+        MainPanel.Visibility = Visibility.Collapsed;
+        DetailScroll.Visibility = Visibility.Visible;
+        await Detail.ShowAsync(_svc, hit, _inst);
     }
 
     async void Import_Click(object s, RoutedEventArgs e)

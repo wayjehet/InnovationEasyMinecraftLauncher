@@ -13,14 +13,17 @@ public partial class DownloadStageControl : UserControl
     readonly IModrinthService _modrinth;
     readonly CurseForgeService _curseForge;
     readonly ObservableCollection<ContentHit> _results = new();
+    readonly Guid? _selectedInstanceId;
+    InstanceConfig? _targetInstance;
 
     /// 在「遊戲」分頁建立了新實例（宿主可據此重新整理主畫面的實例清單）。
     public event Action? InstanceCreated;
 
-    public DownloadStageControl(IInstanceService instances)
+    public DownloadStageControl(IInstanceService instances, Guid? selectedInstanceId)
     {
         InitializeComponent();
         _instances = instances;
+        _selectedInstanceId = selectedInstanceId;
         _modrinth = new ModrinthService(instances);
         _curseForge = new CurseForgeService(instances);
         ResultsList.ItemsSource = _results;
@@ -35,16 +38,13 @@ public partial class DownloadStageControl : UserControl
     async Task LoadInstancesAsync()
     {
         var instances = await _instances.ListAsync();
-        InstanceBox.ItemsSource = instances;
-        InstanceBox.SelectedIndex = 0;
-        TargetBox.ItemsSource = instances;
-        TargetBox.SelectedItem = InstanceBox.SelectedItem;
+        _targetInstance = instances.FirstOrDefault(i => i.Id == _selectedInstanceId);
     }
 
     /// 地圖：開啟地圖視窗（匯入 zip／資料夾／網址、CurseForge 地圖、備份、刪除），放進「安裝到實例」選的實例。
     void Maps_Click(object sender, RoutedEventArgs e)
     {
-        if (InstanceBox.SelectedItem is not InstanceConfig inst)
+        if (_targetInstance is not { } inst)
         {
             _ = Dialogs.InfoAsync(Loc.T("Common.035"), Loc.T("DownloadStageControl.010"));
             return;
@@ -91,7 +91,7 @@ public partial class DownloadStageControl : UserControl
                 (CategoryBox.SelectedItem as FilterOption)?.Id,
                 (EnvBox.SelectedItem as ComboBoxItem)?.Tag as string,
                 (SortBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "relevance",
-                (InstanceBox.SelectedItem as InstanceConfig)?.Loader);
+                _targetInstance?.Loader);
         }
         catch (Exception ex) { ContentStatus.Text = Loc.T("Common.025") + ex.Message; return; }
         await GoToPageAsync(0);
@@ -142,39 +142,6 @@ public partial class DownloadStageControl : UserControl
         PageText.Text = _totalPages > 0 ? Loc.T("DownloadStageControl.038", _pageIndex + 1, _totalPages) : Loc.T("DownloadStageControl.039", _pageIndex + 1);
     }
 
-    async void InstallHit_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is not ContentHit hit) return;
-        ContentStatus.Text = Loc.T("DownloadStageControl.013", hit.Title);
-        try
-        {
-            var source = (SourceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Modrinth";
-            if (source == "CurseForge")
-            {
-                var inst = InstanceBox.SelectedItem as InstanceConfig;
-                if (hit.Kind == ContentKind.Modpack)
-                    await _curseForge.InstallModpackAsync(hit.ProjectId);
-                else
-                {
-                    if (inst is null) throw new InvalidOperationException(Loc.T("DownloadStageControl.014"));
-                    await _curseForge.InstallFileAsync(inst.Id, hit.ProjectId, hit.Kind);
-                }
-            }
-            else if (hit.Kind == ContentKind.Modpack)
-            {
-                await _modrinth.InstallModpackAsync(hit.ProjectId);
-            }
-            else
-            {
-                var inst = InstanceBox.SelectedItem as InstanceConfig;
-                if (inst is null) throw new InvalidOperationException(Loc.T("DownloadStageControl.014"));
-                await _modrinth.InstallAsync(inst.Id, hit.ProjectId, hit.Kind);
-            }
-            ContentStatus.Text = hit.Kind == ContentKind.Modpack ? Loc.T("Common.039", hit.Title) : Loc.T("Common.027", hit.Title);
-        }
-        catch (Exception ex) { ContentStatus.Text = Loc.T("Common.028") + ex.Message; }
-    }
-
     async void KindChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded) return;
@@ -187,7 +154,6 @@ public partial class DownloadStageControl : UserControl
     {
         // 版本清單不靠網路，先填好（就算下面網路失敗，這個下拉也不會是空的）
         FilterMcBox.ItemsSource = new[] { "", "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9" };
-        if (InstanceBox.SelectedItem is InstanceConfig inst0) FilterMcBox.Text = inst0.McVersion;
         try
         {
             var kind = GetKind();

@@ -44,21 +44,25 @@
         </ListBox.ItemTemplate>
       </ListBox>
       <StackPanel Grid.Row="3" Margin="0,8,0,0">
-        <TextBlock x:Name="ChangelogText" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" MaxHeight="48" Margin="0,0,0,6"/>
-        <TextBlock x:Name="RequiredText" TextWrapping="Wrap" Foreground="#FFCCCCCC"/>
-        <ItemsControl x:Name="DepList">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <DockPanel Margin="0,4,0,0">
-                <ComboBox DockPanel.Dock="Right" Style="{StaticResource DarkComboBox}" Width="230" Height="28" Margin="10,0,0,0" ItemsSource="{Binding Choices}"
-                          SelectedItem="{Binding Choice, Mode=TwoWay}" DropDownOpened="DepCombo_DropDownOpened" SelectionChanged="DepCombo_SelectionChanged"
-                          ToolTip="{l:T ProjectDetailView.005}"/>
-                <TextBlock Text="{Binding Label}" Visibility="{Binding RequiredVisibility}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                <CheckBox Content="{Binding Label}" IsChecked="{Binding Selected, Mode=TwoWay}" Visibility="{Binding OptionalVisibility}" VerticalAlignment="Center"/>
-              </DockPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ScrollViewer MaxHeight="112" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock x:Name="ChangelogText" Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" MaxHeight="48" Margin="0,0,0,6"/>
+            <TextBlock x:Name="RequiredText" TextWrapping="Wrap" Foreground="#FFCCCCCC"/>
+            <ItemsControl x:Name="DepList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,4,0,0">
+                    <ComboBox DockPanel.Dock="Right" Style="{StaticResource DarkComboBox}" Width="230" Height="28" Margin="10,0,0,0" ItemsSource="{Binding Choices}"
+                              SelectedItem="{Binding Choice, Mode=TwoWay}" DropDownOpened="DepCombo_DropDownOpened" SelectionChanged="DepCombo_SelectionChanged"
+                              ToolTip="{l:T ProjectDetailView.005}"/>
+                    <TextBlock Text="{Binding Label}" Visibility="{Binding RequiredVisibility}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <CheckBox Content="{Binding Label}" IsChecked="{Binding Selected, Mode=TwoWay}" Visibility="{Binding OptionalVisibility}" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
         <Button x:Name="InstallButton" Content="{l:T ProjectDetailView.006}" Height="36" FontWeight="Bold" Margin="0,8,0,0" IsEnabled="False" Click="Install_Click"/>
         <TextBlock x:Name="StatusText" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
       </StackPanel>

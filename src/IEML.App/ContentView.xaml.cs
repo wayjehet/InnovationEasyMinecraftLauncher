@@ -157,28 +157,16 @@ public partial class ContentView : UserControl
         ResultsList.SelectedItem = null; // 清掉選取，返回後可再點同一項
         if (_svc is not IVersionSource src) { StatusText.Text = Loc.T("ContentView.019"); return; }
         MainDock.Visibility = Visibility.Collapsed;
-        Detail.Visibility = Visibility.Visible;
+        DetailScroll.Visibility = Visibility.Visible;
         Motion.FadeSlideIn(Detail, 10, 200);
         await Detail.ShowAsync(src, hit, _inst);
     }
 
     void CloseDetail()
     {
-        Detail.Visibility = Visibility.Collapsed;
+        DetailScroll.Visibility = Visibility.Collapsed;
         MainDock.Visibility = Visibility.Visible;
         Motion.FadeSlideIn(MainDock, -10, 180);
-    }
-
-    async void Install_Click(object s, RoutedEventArgs e)
-    {
-        if (((FrameworkElement)s).DataContext is not ContentHit hit) return;
-        StatusText.Text = Loc.T("ContentView.020", hit.Title);
-        try
-        {
-            await _svc.InstallAsync(_inst?.Id ?? Guid.Empty, hit.ProjectId, hit.Kind);
-            StatusText.Text = hit.Kind == ContentKind.Modpack ? Loc.T("Common.026", hit.Title) : Loc.T("Common.027", hit.Title);
-        }
-        catch (Exception ex) { StatusText.Text = Loc.T("Common.028") + ex.Message; }
     }
 
     // ---------- 拖放匯入（資源包 .zip／光影 .zip／模組 .jar）----------

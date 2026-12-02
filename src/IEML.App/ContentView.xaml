@@ -64,7 +64,6 @@
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <DockPanel Margin="0,4">
-                  <Button DockPanel.Dock="Right" Content="{l:T Common.016}" Click="Install_Click" Padding="12,4" VerticalAlignment="Center" Margin="8,0,0,0"/>
                   <Image DockPanel.Dock="Left" local:IconLoader.Url="{Binding IconUrl}" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top"/>
                   <StackPanel>
                     <TextBlock Text="{Binding DisplayTitle}" FontWeight="Bold"/>
@@ -117,6 +116,8 @@
       </TabItem>
     </TabControl>
   </DockPanel>
-  <local:ProjectDetailView x:Name="Detail" Margin="16" Visibility="Collapsed"/>
+  <ScrollViewer x:Name="DetailScroll" Margin="16" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+    <local:ProjectDetailView x:Name="Detail"/>
+  </ScrollViewer>
   </Grid>
 </UserControl>

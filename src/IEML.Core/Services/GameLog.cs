@@ -15,6 +15,15 @@ public static class GameLog
     /// 事件可能在任何執行緒觸發，UI 端請自行切回 UI 執行緒。
     public static event Action<string>? LineAdded;
 
+    /// 最近一次啟動的資訊（遊戲結束後會補上結束代碼）。
+    public sealed record LaunchInfo(string InstanceName, string GameDir, DateTime StartedAt, int? ExitCode);
+    public static LaunchInfo? Last { get; private set; }
+    /// 遊戲行程結束時觸發（任何執行緒）。
+    public static event Action<LaunchInfo>? Exited;
+    static string? _ctxDir;
+    /// 啟動前呼叫：告訴記錄這次遊戲的資料夾（崩潰分析要用）。
+    public static void SetContext(string gameDir) => _ctxDir = gameDir;
+
     public static IReadOnlyList<string> Snapshot() { lock (Gate) return Buf.ToList(); }
     public static void Clear() { lock (Gate) Buf.Clear(); }
 
@@ -49,10 +58,14 @@ public static class GameLog
         p.ErrorDataReceived += (_, e) => { if (e.Data is not null) Append(e.Data); };
         p.Exited += (_, _) =>
         {
-            string code; try { code = p.ExitCode.ToString(); } catch { code = "?"; }
+            int? exit = null; string code;
+            try { exit = p.ExitCode; code = exit.ToString()!; } catch { code = "?"; }
             Append(Loc.T("GameLog.001", code));
+            if (Last is { } l) { Last = l with { ExitCode = exit }; try { Exited?.Invoke(Last); } catch { } }
         };
 
+        Last = new LaunchInfo(instanceName, _ctxDir ?? "", DateTime.Now, null);
+        _ctxDir = null;
         Append(Loc.T("GameLog.002", instanceName, DateTime.Now.ToString("HH:mm:ss")));
         p.Start();
         p.BeginOutputReadLine();

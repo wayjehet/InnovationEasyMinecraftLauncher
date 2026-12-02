@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using IEML.Core.Contracts;
 using IEML.Core.Models;
@@ -47,7 +49,24 @@ public partial class ProjectDetailView : UserControl
     /// 成功安裝（或建立整合包實例）後觸發。
     public event Action? Installed;
 
-    public ProjectDetailView() => InitializeComponent();
+    public ProjectDetailView()
+    {
+        InitializeComponent();
+        VersionList.PreviewMouseWheel += ForwardWheelToOuterScrollViewer;
+    }
+
+    static void ForwardWheelToOuterScrollViewer(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled || sender is not DependencyObject source) return;
+        var parent = VisualTreeHelper.GetParent(source);
+        while (parent is not null && parent is not ScrollViewer)
+            parent = VisualTreeHelper.GetParent(parent);
+        if (parent is not ScrollViewer scrollViewer) return;
+
+        e.Handled = true;
+        scrollViewer.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        { RoutedEvent = UIElement.MouseWheelEvent, Source = sender });
+    }
 
     /// src＝版本來源（Modrinth 或 CurseForge）；target＝要安裝到的實例，整合包不需要（會建立新實例），可傳 null。
     public async Task ShowAsync(IVersionSource src, ContentHit hit, InstanceConfig? target)
@@ -134,8 +153,8 @@ public partial class ProjectDetailView : UserControl
     async void VersionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         ClearDeps();
+        InstallButton.IsEnabled = false;
         if (VersionList.SelectedItem is not ContentVersion v || _src is null) { InstallButton.IsEnabled = false; return; }
-        InstallButton.IsEnabled = true;
         var log = (v.Changelog ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
         ChangelogText.Text = log.Length == 0 ? "" : Loc.T("ProjectDetailView.019") + (log.Length > 160 ? log[..160] + "…" : log);
 
@@ -152,6 +171,7 @@ public partial class ProjectDetailView : UserControl
         DepList.ItemsSource = req.Select(id => new DepRow { ProjectId = id, Title = DepTitle(id), Required = true, Selected = true })
             .Concat(opt.Select(id => new DepRow { ProjectId = id, Title = DepTitle(id), Required = false }))
             .ToList();
+        InstallButton.IsEnabled = true;
     }
 
     // 展開某個前置模組的版本下拉時才去查它的版本（避免一開頁就對每個前置發一次請求）

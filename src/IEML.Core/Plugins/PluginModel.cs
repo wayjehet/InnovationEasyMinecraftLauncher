@@ -166,9 +166,16 @@ public class PluginStore
     public void Save()
     {
         Directory.CreateDirectory(AppPaths.Root);
-        var tmp = StatePath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(States, Opt));
-        File.Move(tmp, StatePath, overwrite: true);
+        var tmp = StatePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tmp, JsonSerializer.Serialize(States, Opt));
+            File.Move(tmp, StatePath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tmp)) File.Delete(tmp);
+        }
     }
 
     public PluginState StateOf(string id)

@@ -107,6 +107,7 @@ public class LaunchService : ILaunchService
             process = await launcher.InstallAndBuildProcessAsync(versionId, opt, ct);
             InstallMark.Write(instDir, versionId, cfg);
         }
+        GameLog.SetContext(instDir);                            // 崩潰分析要知道這次遊戲的資料夾
         GameLog.Start(process, cfg.Name, session.AccessToken); // 轉向輸出並啟動（取代 process.Start()）
         progress?.Report((Loc.T("Common.075"), 100));
         return process.Id;

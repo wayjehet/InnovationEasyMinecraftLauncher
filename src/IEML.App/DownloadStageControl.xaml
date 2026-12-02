@@ -28,9 +28,6 @@
       </StackPanel>
     </Border>
 
-    <!-- 內容分頁與地圖共用的「目前安裝目標」；不顯示，由內容分頁的「安裝到」下拉同步 -->
-    <ComboBox x:Name="InstanceBox" Visibility="Collapsed" DisplayMemberPath="Name"/>
-
     <Grid>
     <local:GameInstallView x:Name="GamePanel"/>
 
@@ -50,8 +47,6 @@
             <ComboBoxItem Content="{l:T DownloadStageControl.007}" Tag=""/><ComboBoxItem Content="{l:T DownloadStageControl.008}" Tag="client"/><ComboBoxItem Content="{l:T Common.036}" Tag="server"/>
           </ComboBox>
           <ComboBox x:Name="FilterMcBox" Style="{StaticResource DarkEditableComboBox}" Width="120" Height="32" Margin="0,0,6,6" IsEditable="True" SelectionChanged="FiltersChanged"/>
-          <TextBlock Text="{l:T DownloadStageControl.009}" Foreground="#FF888888" VerticalAlignment="Center" Margin="6,0,6,6"/>
-          <ComboBox Style="{StaticResource DarkComboBox}" x:Name="TargetBox" Width="150" Height="32" Margin="0,0,6,6" SelectionChanged="TargetChanged"/>
         </WrapPanel>
         <Button DockPanel.Dock="Right" Content="{l:T Common.009}" Width="72" Height="32" Margin="8,0,0,0" Click="Search_Click"/>
         <ComboBox Style="{StaticResource DarkComboBox}" DockPanel.Dock="Right" x:Name="KindBox" Width="100" Height="32" Margin="8,0,0,0" SelectedIndex="0" SelectionChanged="KindChanged">
@@ -65,7 +60,6 @@
         <ListBox.ItemTemplate>
           <DataTemplate>
             <DockPanel Margin="4">
-              <Button DockPanel.Dock="Right" Content="{l:T Common.016}" Padding="12,4" Margin="8,0,0,0" VerticalAlignment="Center" Tag="{Binding}" Click="InstallHit_Click"/>
               <!-- 圖標：背景下載，WebP 也能顯示（見 IconLoader） -->
               <Border DockPanel.Dock="Left" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top" CornerRadius="6" Background="#FF222222" ClipToBounds="True">
                 <Image local:IconLoader.Url="{Binding IconUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>

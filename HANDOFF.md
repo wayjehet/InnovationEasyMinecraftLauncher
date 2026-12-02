@@ -748,3 +748,11 @@ Update 46 的回合制地城整個換掉（`RoguelikeGame.cs`、`RoguelikePage.c
   內層 ScrollViewer 拿到無限高度所以不會捲動，但 WPF 的 ScrollViewer 一律把滾輪事件標成已處理，外層就永遠收不到。
 - 修正：這三個頁面的 ShowPage 改為不加 scroll（頁面自己捲）；TerracottaPage 的「房間成員」ListBox 另外把滾輪轉給外層。
 - 之後新增頁面的規則：頁面根元素若已是 ScrollViewer，ShowPage 就不要傳 scroll: true（二選一）。
+
+
+## Update 23 — 1.4.0：語言包、動態圖／影片、設置頁補洞、崩潰分析（未編譯、未實測）
+- **語言包放進資源包**：`assets/ieml/lang/<代碼>.json`、`modnames.<代碼>.json`；`pack.mcmeta` 的 `ieml.languages` 宣告新語言顯示名稱。`Loc.PackFiles／PackLanguages` 由 `ThemePackManager.HookLanguage()`（App 啟動時）接上；`Loc.Languages` 改成屬性（內建 ＋ 資源包）；`Loc.Reload()` 在資源包變動時重載。`ModNames.SetThemePacks` 收資源包的模組名稱對照。
+- **動態圖／影片**：新檔 `SkinMedia.cs`（`SkinMedia`／`AnimatedMedia`／`VideoMedia`／`SkinMediaDecoder`／`SkinMotion`）。素材解析改走 `ArtAssets.Resolve`（影片 ＞ 動圖 ＞ PNG，分層順序不變）。`SkinSurface` 改成吃 `SkinMedia`，`SkinBorder` 有人看才訂閱動畫。GIF／WebP 用 SkiaSharp `SKCodec` 在背景緒解碼；影片用 `MediaPlayer`＋`DrawVideo`，靜音循環；視窗最小化暫停。
+- **設置頁補洞**：新版設置頁（`SettingsStage_Click`）本來沒有語言下拉與 CF 金鑰（舊的 `LauncherSettingsPage` 沒有任何按鈕會開它）。新增 `GeneralSettingsPanel`（語言、CF 金鑰、檢查更新）放在設置頁最上面。
+- **整合包版本被當成 MC 版本**：`LegacyInstances.Detect` 在版本 json 沒有 inheritsFrom／jar 時用正則抓版本名稱的第一個 x.y，「整合包-V1.7.1」會被抓成 1.7.1。改成先看 clientVersion、HMCL patches、Fabric intermediary／Forge／NeoForge 函式庫、`--fml.mcVersion`，最後才猜名稱，且跳過前面有 v／V 的數字。
+- **崩潰原因分析**：`CrashAnalyzer`（Core）讀 crash-reports、hs_err、latest.log、遊戲輸出，比對常見原因；`CrashPage`（App）顯示。入口：「更多」→ 崩潰原因分析；遊戲非 0 代碼結束時詢問（`GameLog.Exited`）。`GameLog.SetContext` 由 `LaunchService` 傳遊戲資料夾。

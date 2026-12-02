@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:IEML.App"
         Icon="app.ico"
-        Title="Innovation Easy Minecraft Launcher" Width="980" Height="640" MinWidth="784" MinHeight="512"
+        Title="Innovation Easy Minecraft Launcher" Width="1200" Height="784" MinWidth="784" MinHeight="512"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource WindowBg}" Foreground="{DynamicResource TextBrush}">
   <!-- 隱藏系統標題列（那條白條）：用 WindowChrome 保留拖曳、貼齊、縮放，標題列自己畫 -->

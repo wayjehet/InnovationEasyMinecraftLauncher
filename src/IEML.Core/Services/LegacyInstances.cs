@@ -119,6 +119,51 @@ public static class LegacyInstances
 
     static readonly Regex McRx = new(@"\d+\.\d+(?:\.\d+)?", RegexOptions.Compiled);
 
+    static bool IsMc(string? s) => !string.IsNullOrEmpty(s)
+        && Regex.IsMatch(s, @"^(?:1\.\d{1,2}(?:\.\d{1,2})?(?:-(?:pre|rc)\d+)?|\d{2}w\d{1,2}[a-z]|\d{2}\.\d{1,2}(?:\.\d{1,2})?)$");
+
+    /// 合併過的版本 json（HMCL、PCL 整合包常見）沒有 inheritsFrom：從 clientVersion、patches、
+    /// 載入器函式庫的版本或啟動參數裡找出真正的 Minecraft 版本。找不到回傳 null。
+    static string? McFromJson(JsonElement r)
+    {
+        // HMCL：clientVersion、patches 裡 id 為 game 的那一項
+        if (r.TryGetProperty("clientVersion", out var cv) && cv.ValueKind == JsonValueKind.String && IsMc(cv.GetString())) return cv.GetString();
+        if (r.TryGetProperty("patches", out var pt) && pt.ValueKind == JsonValueKind.Array)
+            foreach (var p in pt.EnumerateArray())
+                if (p.TryGetProperty("id", out var pid) && pid.ValueKind == JsonValueKind.String && pid.GetString() == "game"
+                    && p.TryGetProperty("version", out var pv) && pv.ValueKind == JsonValueKind.String && IsMc(pv.GetString()))
+                    return pv.GetString();
+
+        // 載入器函式庫：Fabric／Quilt 的 intermediary、Forge 的「MC-Forge版本」、NeoForge 的版本號推回 MC
+        if (r.TryGetProperty("libraries", out var libs) && libs.ValueKind == JsonValueKind.Array)
+            foreach (var l in libs.EnumerateArray())
+            {
+                var n = l.TryGetProperty("name", out var nv) && nv.ValueKind == JsonValueKind.String ? nv.GetString() ?? "" : "";
+                var v = n.Contains(':') ? n[(n.LastIndexOf(':') + 1)..] : "";
+                if ((n.StartsWith("net.fabricmc:intermediary:") || n.StartsWith("org.quiltmc:hashed:")) && IsMc(v)) return v;
+                if (n.StartsWith("net.minecraftforge:forge:"))
+                {
+                    var dash = v.IndexOf('-');
+                    if (dash > 0 && IsMc(v[..dash])) return v[..dash];
+                }
+                if (n.StartsWith("net.neoforged:neoforge:"))
+                {
+                    var m = Regex.Match(v, @"^(\d+)\.(\d+)");       // 21.1.77 → 1.21.1；21.0.x → 1.21
+                    if (m.Success && int.TryParse(m.Groups[1].Value, out var a) && int.TryParse(m.Groups[2].Value, out var b) && a is >= 20 and <= 25)
+                        return "1." + a + (b == 0 ? "" : "." + b);
+                }
+            }
+
+        // 啟動參數：Forge／NeoForge 會帶 --fml.mcVersion <版本>
+        var args = new List<string>();
+        if (r.TryGetProperty("arguments", out var ar) && ar.ValueKind == JsonValueKind.Object && ar.TryGetProperty("game", out var g) && g.ValueKind == JsonValueKind.Array)
+            foreach (var a in g.EnumerateArray()) if (a.ValueKind == JsonValueKind.String) args.Add(a.GetString() ?? "");
+        if (r.TryGetProperty("minecraftArguments", out var ma) && ma.ValueKind == JsonValueKind.String) args.AddRange((ma.GetString() ?? "").Split(' '));
+        for (int i = 0; i + 1 < args.Count; i++)
+            if (args[i] == "--fml.mcVersion" && IsMc(args[i + 1])) return args[i + 1];
+        return null;
+    }
+
     /// 讀版本 json 辨識 MC 版本、載入器與版本。辨識不出來就當原版。
     static (string Mc, LoaderType Loader, string? LoaderVersion) Detect(LegacyEntry e)
     {
@@ -160,11 +205,19 @@ public static class LegacyInstances
                 else if (lower.Contains("quilt")) loader = LoaderType.Quilt;
             }
 
-            var mc = inherits ?? Str("jar");
+            var mc = inherits ?? Str("jar") ?? McFromJson(r);
             if (mc is null)
             {
-                var m = McRx.Match(id);
-                mc = m.Success ? m.Value : id;        // 快照版（如 24w10a）沒有 x.y 格式，就直接用 id
+                // 最後手段：從版本名稱猜。整合包常把自己的版本號放進名稱（例如「某整合包-V1.7.1」），
+                // 前面有 v／V 的數字是整合包版本，不是 Minecraft 版本，要跳過。
+                Match? pick = null;
+                foreach (Match m in McRx.Matches(id))
+                {
+                    bool isPackVer = m.Index > 0 && (id[m.Index - 1] is 'v' or 'V');
+                    if (pick is null) pick = m;               // 先記下第一個，全部都像整合包版本時還是用它
+                    if (!isPackVer) { pick = m; break; }
+                }
+                mc = pick is { Success: true } ? pick.Value : id;   // 快照版（如 24w10a）沒有 x.y 格式，就直接用 id
             }
             return (mc, loader, lv);
         }
