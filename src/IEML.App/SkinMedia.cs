@@ -229,7 +229,7 @@ internal static class SkinMediaDecoder
             if (w <= 0 || h <= 0 || w > MaxSide || h > MaxSide) return null;
             var info = new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
             using var bmp = new SKBitmap(info);
-            var res = codec.GetPixels(info, bmp.GetPixels(), bmp.RowBytes);
+            var res = codec.GetPixels(info, bmp.GetPixels(), bmp.RowBytes, new SKCodecOptions(0));
             if (res != SKCodecResult.Success && res != SKCodecResult.IncompleteInput) return null;
             var bytes = new byte[bmp.RowBytes * h];
             Marshal.Copy(bmp.GetPixels(), bytes, 0, bytes.Length);
