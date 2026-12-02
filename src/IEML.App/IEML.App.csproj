@@ -8,8 +8,8 @@
     <RootNamespace>IEML.App</RootNamespace>
     <AssemblyName>InnovationEasyMinecraftLauncher</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.3.6</Version>
-    <InformationalVersion>1.3.6</InformationalVersion>
+    <Version>1.4.0</Version>
+    <InformationalVersion>1.4.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
@@ -17,6 +17,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.*" />
     <!-- 插件系統：JavaScript 沙盒（純 .NET，BSD-2-Clause） -->
     <PackageReference Include="Jint" Version="4.*" />
+    <!-- 圖示解碼：Modrinth 的圖示多半是 WebP，WPF 本身讀不了；用 SkiaSharp（MIT）轉成 PNG 顯示 -->
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>
   <ItemGroup>
     <!-- 啟動器圖示：exe 圖示（ApplicationIcon）＋視窗／工作列圖示（Resource） -->

@@ -33,8 +33,10 @@ public interface ILaunchService
 
 public enum ContentKind { Mod, ResourcePack, Shader, Modpack }
 public record ContentHit(string ProjectId, string Title, string Description, string? IconUrl, ContentKind Kind,
-    long Downloads = 0, string? Author = null)
+    long Downloads = 0, string? Author = null, string? Slug = null)
 {
+    /// 目前語言下的模組名稱對照（例如 Create → 機械動力（Create）），查不到就是原名。
+    public string DisplayTitle => ModNames.Format(Title, Slug);
     public string DownloadsText => Downloads >= 1_000_000 ? Loc.T("Common.091", (Downloads / 1_000_000.0).ToString("0.#"))
         : Downloads >= 1_000 ? Loc.T("Common.092", (Downloads / 1_000.0).ToString("0.#")) : Loc.T("Common.093", Downloads);
     public string AuthorText => string.IsNullOrEmpty(Author) ? "" : Loc.T("Contracts.001") + Author;

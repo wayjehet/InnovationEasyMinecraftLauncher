@@ -56,6 +56,13 @@
             </DockPanel>
             <TextBlock Style="{StaticResource Label}" Text="{l:T InstanceSettingsPage.008}"/>
             <TextBox Text="{Binding Config.ExtraJvmArgs, Mode=TwoWay}" Margin="0,2,0,10"/>
+
+            <!-- 修復實例：重新檢查並補齊遊戲檔案 -->
+            <TextBlock Style="{StaticResource Label}" Text="{l:T InstanceSettingsPage.034}"/>
+            <TextBlock Text="{l:T InstanceSettingsPage.035}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+            <Button x:Name="RepairBtn" Content="{l:T InstanceSettingsPage.034}" Click="Repair_Click" HorizontalAlignment="Left" Padding="14,4"/>
+            <ProgressBar x:Name="RepairBar" Style="{StaticResource DarkProgress}" Minimum="0" Maximum="100" Margin="0,8,0,4" Visibility="Collapsed"/>
+            <TextBlock x:Name="RepairText" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

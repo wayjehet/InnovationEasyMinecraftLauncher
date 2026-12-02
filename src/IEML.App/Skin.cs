@@ -69,6 +69,8 @@ public sealed class SkinManager
     static string OptionsPath => Path.Combine(Dir, "skin.json");
 
     readonly Dictionary<string, BitmapSource?> _cache = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, SkinMedia?> _media = new(StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> Failed = new(StringComparer.OrdinalIgnoreCase);
     Dictionary<string, SkinOptions> _opts = new(StringComparer.OrdinalIgnoreCase);
     FileSystemWatcher? _watcher;
     DispatcherTimer? _debounce;
@@ -81,8 +83,13 @@ public sealed class SkinManager
     public static string Normalize(string key)
     {
         key = key.Trim();
-        return key.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? key[..^4] : key;
+        foreach (var (ext, _) in ArtAssets.MediaExts)
+            if (key.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) return key[..^ext.Length];
+        return key;
     }
+
+    /// 是不是支援的素材檔名（.png／.gif／.webp／.mp4／.webm）。
+    public static bool IsMediaFile(string fileName) => ArtAssets.MediaExts.Any(e => fileName.EndsWith(e.Ext, StringComparison.OrdinalIgnoreCase));
 
     public static string BaseKey(string key)
     {
@@ -112,15 +119,77 @@ public sealed class SkinManager
         return bi;
     }
 
-    public bool HasUserFile(string key) => File.Exists(Path.Combine(Dir, Normalize(key) + ".png"));
+    /// 這個部位的「畫面用」素材（靜態圖／動圖／影片）；沒有回傳 null。快取到下次 Reload。
+    public SkinMedia? GetMedia(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return null;
+        key = Normalize(key);
+        if (_media.TryGetValue(key, out var m)) return m;
+        var f = ArtAssets.Resolve(key);
+        SkinMedia? made = null;
+        try
+        {
+            if (f is { } ff)
+                made = ff.Kind switch
+                {
+                    MediaKind.Video => new VideoMedia(ff.Path),
+                    MediaKind.Animated => new AnimatedMedia(ff.Path),
+                    _ => Get(key) is { } img ? new StillMedia(img) : null,
+                };
+        }
+        catch { made = null; }
+        _media[key] = made;
+        return made;
+    }
 
-    public SkinOptions Options(string key) =>
-        _opts.TryGetValue(BaseKey(key), out var o) ? o : new SkinOptions();
+    /// 有沒有這個部位的素材（含影片；不會建立播放器）。
+    public bool Has(string key) => ArtAssets.Resolve(key) is not null;
+
+    /// 使用者自己放的檔（任一種格式）；沒有回傳 null。
+    public string? UserFile(string key)
+    {
+        key = Normalize(key);
+        foreach (var (ext, _) in ArtAssets.MediaExts)
+        {
+            var p = Path.Combine(Dir, key + ext);
+            if (File.Exists(p)) return p;
+        }
+        return null;
+    }
+
+    public bool HasUserFile(string key) => UserFile(key) is not null;
+
+    public static bool IsFailed(string path) { lock (Failed) return Failed.Contains(path); }
+
+    /// 這個檔解不開／播不了：記下來，之後找素材會跳過它（退回下一層或預設樣式）。
+    public void MarkFailed(string path)
+    {
+        lock (Failed) Failed.Add(path);
+        Application.Current?.Dispatcher.BeginInvoke(() => ReloadCore());
+    }
+
+    /// 放開所有動圖計時器與影片檔（要刪除或覆蓋素材檔之前呼叫，否則影片檔會被鎖住）。
+    public void ReleaseMedia()
+    {
+        foreach (var m in _media.Values) { try { m?.Dispose(); } catch { } }
+        _media.Clear();
+    }
+
+    /// 拉伸設定：使用者的 skin.json ＞（使用者自己有放這個部位的圖就不套資源包設定）＞ 提供這個部位圖片的資源包 ＞ 預設。
+    public SkinOptions Options(string key)
+    {
+        var b = BaseKey(key);
+        if (_opts.TryGetValue(b, out var o)) return o;
+        if (HasUserFile(b)) return new SkinOptions();
+        return ThemePackManager.Instance.OptionsFor(b) ?? new SkinOptions();
+    }
 
     // ---------- 變更 ----------
     public void Start()
     {
         LoadOptions();
+        ThemePackManager.Instance.Changed -= Reload;   // 資源包匯入／啟用／排序／移除 → 立刻重繪
+        ThemePackManager.Instance.Changed += Reload;
         try
         {
             Directory.CreateDirectory(Dir);
@@ -156,6 +225,13 @@ public sealed class SkinManager
 
     public void Reload()
     {
+        lock (Failed) Failed.Clear();
+        ReloadCore();
+    }
+
+    void ReloadCore()
+    {
+        ReleaseMedia();
         _cache.Clear();
         LoadOptions();
         Changed?.Invoke();
@@ -184,15 +260,36 @@ public sealed class SkinManager
         Reload();
     }
 
-    /// 把任一格式的圖（png／jpg／bmp／gif 第一格）轉成 PNG 放進素材資料夾。
+    const long MaxVideo = 100L * 1024 * 1024;
+
+    /// 把圖放進素材資料夾：png／jpg／bmp 轉成 PNG；gif／webp／mp4／webm 原樣複製（動圖、循環影片）。
     public void Import(string key, string sourcePath)
     {
         key = Normalize(key);
         if (!IsKnown(key)) throw new ArgumentException(Loc.T("Skin.042") + key);
         var fi = new FileInfo(sourcePath);
         if (!fi.Exists) throw new FileNotFoundException(Loc.T("Common.090"), sourcePath);
-        if (fi.Length > MaxFile) throw new InvalidDataException(Loc.T("Skin.043"));
+        var ext = fi.Extension.ToLowerInvariant();
+        bool video = ext is ".mp4" or ".webm", anim = ext is ".gif" or ".webp";
 
+        if (video || anim)
+        {
+            if (fi.Length > (video ? MaxVideo : MaxFile)) throw new InvalidDataException(video ? Loc.T("Skin.048", MaxVideo / 1024 / 1024) : Loc.T("Skin.043"));
+            if (!SkinMediaDecoder.SignatureOk(sourcePath)) throw new InvalidDataException(Loc.T("Skin.049", ext));
+            if (anim && SkinMediaDecoder.Check(sourcePath) is { } err) throw new InvalidDataException(err);
+            ReleaseMedia();   // 影片檔播放中會被鎖住
+            Directory.CreateDirectory(Dir);
+            RemoveUserFiles(key);
+            var dst = Path.Combine(Dir, key + ext);
+            var part = dst + ".part";
+            try { File.Copy(sourcePath, part, true); File.Move(part, dst, true); }
+            catch { try { File.Delete(part); } catch { } throw; }
+            Mute();
+            Reload();
+            return;
+        }
+
+        if (fi.Length > MaxFile) throw new InvalidDataException(Loc.T("Skin.043"));
         var bi = new BitmapImage();
         bi.BeginInit();
         bi.CacheOption = BitmapCacheOption.OnLoad;
@@ -201,7 +298,9 @@ public sealed class SkinManager
         bi.Freeze();
         if (bi.PixelWidth > 8192 || bi.PixelHeight > 8192) throw new InvalidDataException(Loc.T("Skin.044"));
 
+        ReleaseMedia();
         Directory.CreateDirectory(Dir);
+        RemoveUserFiles(key);
         var dest = Path.Combine(Dir, key + ".png");
         var tmp = dest + ".part";
         var enc = new PngBitmapEncoder();
@@ -216,10 +315,20 @@ public sealed class SkinManager
         Reload();
     }
 
+    /// 刪掉這個部位使用者放的所有格式（換圖時避免新舊並存）。
+    void RemoveUserFiles(string key)
+    {
+        foreach (var (ext, _) in ArtAssets.MediaExts)
+        {
+            var p = Path.Combine(Dir, key + ext);
+            if (File.Exists(p)) File.Delete(p);
+        }
+    }
+
     public void Clear(string key)
     {
-        var p = Path.Combine(Dir, Normalize(key) + ".png");
-        if (File.Exists(p)) File.Delete(p);
+        ReleaseMedia();
+        RemoveUserFiles(Normalize(key));
         Mute();
         Reload();
     }
@@ -228,8 +337,9 @@ public sealed class SkinManager
     {
         if (Directory.Exists(Dir))
         {
-            foreach (var f in Directory.EnumerateFiles(Dir, "*.png"))
-                if (IsKnown(Path.GetFileNameWithoutExtension(f))) File.Delete(f);
+            ReleaseMedia();
+            foreach (var f in Directory.EnumerateFiles(Dir).ToList())
+                if (IsMediaFile(f) && IsKnown(Path.GetFileNameWithoutExtension(f))) File.Delete(f);
             if (File.Exists(OptionsPath)) File.Delete(OptionsPath);
         }
         Mute();
@@ -244,11 +354,12 @@ public sealed class SkinManager
         using var z = ZipFile.Open(zipPath, ZipArchiveMode.Create);
         if (Directory.Exists(Dir))
         {
-            foreach (var f in Directory.EnumerateFiles(Dir, "*.png"))
+            foreach (var f in Directory.EnumerateFiles(Dir))
             {
+                if (!IsMediaFile(f)) continue;
                 var k = Path.GetFileNameWithoutExtension(f);
                 if (!IsKnown(k)) continue;
-                z.CreateEntryFromFile(f, k + ".png"); n++;
+                z.CreateEntryFromFile(f, Path.GetFileName(f)); n++;
             }
             if (File.Exists(OptionsPath)) z.CreateEntryFromFile(OptionsPath, "skin.json");
         }
@@ -260,14 +371,15 @@ public sealed class SkinManager
     {
         int n = 0;
         long total = 0;
+        ReleaseMedia();
         Directory.CreateDirectory(Dir);
         using var z = ZipFile.OpenRead(zipPath);
         foreach (var e in z.Entries)
         {
-            if (e.FullName != e.Name || e.Length == 0 || e.Length > MaxFile) continue;
+            bool vid = e.Name.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || e.Name.EndsWith(".webm", StringComparison.OrdinalIgnoreCase);
+            if (e.FullName != e.Name || e.Length == 0 || e.Length > (vid ? MaxVideo : MaxFile)) continue;
             bool json = e.Name.Equals("skin.json", StringComparison.OrdinalIgnoreCase);
-            bool png = e.Name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-                       && IsKnown(Path.GetFileNameWithoutExtension(e.Name));
+            bool png = IsMediaFile(e.Name) && IsKnown(Path.GetFileNameWithoutExtension(e.Name));
             if (!json && !png) continue;
             total += e.Length;
             if (total > 200L * 1024 * 1024) throw new InvalidDataException(Loc.T("Skin.045"));
@@ -277,39 +389,25 @@ public sealed class SkinManager
             catch { try { File.Delete(tmp); } catch { } throw; }
             n++;
         }
+        ReleaseMedia();
         Mute();
         Reload();
         return n;
     }
 }
 
-/// 已解析好的圖（含九宮格切片），負責實際繪製。
+/// 已解析好的素材（靜態圖／動圖／影片，含九宮格切片），負責實際繪製。
 internal sealed class SkinSurface
 {
-    readonly BitmapSource _img;
     readonly SkinFit _fit;
-    readonly int _slice;
-    readonly BitmapSource[]? _parts;
+    readonly int _sliceReq;
+    readonly Dictionary<BitmapSource, BitmapSource[]> _parts = new();   // 每一格各自的九宮格切片（動圖會用到多格）
+    public SkinMedia Media { get; }
     public bool Pixel { get; }
 
-    SkinSurface(BitmapSource img, SkinFit fit, int slice, bool pixel)
+    SkinSurface(SkinMedia media, SkinFit fit, int slice, bool pixel)
     {
-        _img = img; _fit = fit; Pixel = pixel;
-        int pw = img.PixelWidth, ph = img.PixelHeight;
-        int s = Math.Min(slice, (Math.Min(pw, ph) - 1) / 2);
-        if (s > 0 && fit == SkinFit.Fill)
-        {
-            _slice = s;
-            int[] xs = { 0, s, pw - s, pw }, ys = { 0, s, ph - s, ph };
-            _parts = new BitmapSource[9];
-            for (int r = 0; r < 3; r++)
-                for (int c = 0; c < 3; c++)
-                {
-                    var cb = new CroppedBitmap(img, new Int32Rect(xs[c], ys[r], xs[c + 1] - xs[c], ys[r + 1] - ys[r]));
-                    cb.Freeze();
-                    _parts[r * 3 + c] = cb;
-                }
-        }
+        Media = media; _fit = fit; _sliceReq = slice; Pixel = pixel;
     }
 
     /// state 圖不存在時退回原圖（沒有「滑過」圖就一直用一般圖）。
@@ -318,49 +416,91 @@ internal sealed class SkinSurface
         if (string.IsNullOrWhiteSpace(slot)) return null;
         slot = SkinManager.Normalize(slot);
         var sm = SkinManager.Instance;
-        var img = string.IsNullOrEmpty(state) ? null : sm.Get(slot + state);
-        img ??= sm.Get(slot);
-        if (img is null) return null;
+        var media = string.IsNullOrEmpty(state) ? null : sm.GetMedia(slot + state);
+        media ??= sm.GetMedia(slot);
+        if (media is null) return null;
         var o = sm.Options(slot);
-        return new SkinSurface(img, fit, o.Slice, o.Pixel);
+        return new SkinSurface(media, fit, o.Slice, o.Pixel);
+    }
+
+    BitmapSource[]? PartsFor(BitmapSource img)
+    {
+        if (_sliceReq <= 0 || _fit != SkinFit.Fill) return null;
+        if (_parts.TryGetValue(img, out var cached)) return cached;
+        int pw = img.PixelWidth, ph = img.PixelHeight;
+        int s = Math.Min(_sliceReq, (Math.Min(pw, ph) - 1) / 2);
+        if (s <= 0) return null;
+        int[] xs = { 0, s, pw - s, pw }, ys = { 0, s, ph - s, ph };
+        var parts = new BitmapSource[9];
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+            {
+                var cb = new CroppedBitmap(img, new Int32Rect(xs[c], ys[r], xs[c + 1] - xs[c], ys[r + 1] - ys[r]));
+                cb.Freeze();
+                parts[r * 3 + c] = cb;
+            }
+        if (_parts.Count > 8) _parts.Clear();   // 動圖格數多時別讓快取無限長大
+        _parts[img] = parts;
+        return parts;
     }
 
     public void Draw(DrawingContext dc, Size size)
     {
         if (size.Width <= 0 || size.Height <= 0) return;
-        if (_parts is not null)
+
+        // 影片：用 MediaPlayer 畫（不支援九宮格，只有 Fill／Cover／Contain）
+        if (Media.Player is { } player)
         {
-            double k = _img.PixelWidth > 0 ? _img.Width / _img.PixelWidth : 1;   // 每個像素佔幾個 DIP
-            double d = Math.Min(_slice * k, Math.Min(size.Width, size.Height) / 2);
+            double vw = player.NaturalVideoWidth, vh = player.NaturalVideoHeight;
+            if (vw <= 0 || vh <= 0) return;   // 還沒開好；MediaOpened 之後會通知重畫
+            Rect r = FitRect(vw, vh, size, out bool clip);
+            if (clip) dc.PushClip(new RectangleGeometry(new Rect(0, 0, size.Width, size.Height)));
+            dc.DrawVideo(player, r);
+            if (clip) dc.Pop();
+            return;
+        }
+
+        var img = Media.Frame;
+        if (img is null) return;   // 動圖還在背景解碼
+        var parts = PartsFor(img);
+        if (parts is not null)
+        {
+            int s = Math.Min(_sliceReq, (Math.Min(img.PixelWidth, img.PixelHeight) - 1) / 2);
+            double k = img.PixelWidth > 0 ? img.Width / img.PixelWidth : 1;   // 每個像素佔幾個 DIP
+            double d = Math.Min(s * k, Math.Min(size.Width, size.Height) / 2);
             double[] dx = { 0, d, size.Width - d, size.Width }, dy = { 0, d, size.Height - d, size.Height };
             for (int r = 0; r < 3; r++)
                 for (int c = 0; c < 3; c++)
                 {
                     double w = dx[c + 1] - dx[c], h = dy[r + 1] - dy[r];
-                    if (w > 0 && h > 0) dc.DrawImage(_parts[r * 3 + c], new Rect(dx[c], dy[r], w, h));
+                    if (w > 0 && h > 0) dc.DrawImage(parts[r * 3 + c], new Rect(dx[c], dy[r], w, h));
                 }
             return;
         }
-        double iw = _img.Width, ih = _img.Height;
+        Rect rect = FitRect(img.Width, img.Height, size, out bool needClip);
+        if (needClip) dc.PushClip(new RectangleGeometry(new Rect(0, 0, size.Width, size.Height)));
+        dc.DrawImage(img, rect);
+        if (needClip) dc.Pop();
+    }
+
+    Rect FitRect(double iw, double ih, Size size, out bool clip)
+    {
+        clip = false;
         switch (_fit)
         {
             case SkinFit.Cover:
             {
                 double sc = Math.Max(size.Width / iw, size.Height / ih), w = iw * sc, h = ih * sc;
-                dc.PushClip(new RectangleGeometry(new Rect(0, 0, size.Width, size.Height)));
-                dc.DrawImage(_img, new Rect((size.Width - w) / 2, (size.Height - h) / 2, w, h));
-                dc.Pop();
-                break;
+                clip = true;
+                return new Rect((size.Width - w) / 2, (size.Height - h) / 2, w, h);
             }
             case SkinFit.Contain:
             {
                 double sc = Math.Min(size.Width / iw, size.Height / ih), w = iw * sc, h = ih * sc;
-                dc.DrawImage(_img, new Rect((size.Width - w) / 2, (size.Height - h) / 2, w, h));
-                break;
+                return new Rect((size.Width - w) / 2, (size.Height - h) / 2, w, h);
             }
             default:
-                dc.DrawImage(_img, new Rect(0, 0, size.Width, size.Height));
-                break;
+                return new Rect(0, 0, size.Width, size.Height);
         }
     }
 }
@@ -385,6 +525,7 @@ public class SkinBorder : Border
     public bool HasImage => (bool)GetValue(HasImageProperty);
 
     SkinSurface? _surface;
+    SkinMedia? _attached;
 
     public SkinBorder()
     {
@@ -394,14 +535,23 @@ public class SkinBorder : Border
             SkinManager.Instance.Changed += Refresh;
             Refresh();
         };
-        Unloaded += (_, _) => SkinManager.Instance.Changed -= Refresh;
+        Unloaded += (_, _) => { SkinManager.Instance.Changed -= Refresh; DetachMedia(); };
     }
+
+    void DetachMedia()
+    {
+        if (_attached is not null) { _attached.Changed -= OnMediaFrame; _attached = null; }
+    }
+
+    void OnMediaFrame() => InvalidateVisual();
 
     static void OnSkinChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((SkinBorder)d).Refresh();
 
     void Refresh()
     {
+        DetachMedia();
         _surface = SkinSurface.Resolve(Slot, State, Fit);
+        if (_surface is not null && IsLoaded) { _attached = _surface.Media; _attached.Changed += OnMediaFrame; }   // 有人看才會跑動畫／播影片
         SetValue(HasImagePropertyKey, _surface is not null);
         RenderOptions.SetBitmapScalingMode(this, _surface?.Pixel == true ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Unspecified);
         InvalidateVisual();

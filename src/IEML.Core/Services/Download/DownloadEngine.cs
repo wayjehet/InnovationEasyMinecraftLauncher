@@ -50,6 +50,7 @@ internal static class DownloadEngine
         if (have > 0) req.Headers.Range = new RangeHeaderValue(have, null);
 
         using var res = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        DownloadPolicy.Require(res.RequestMessage?.RequestUri ?? new Uri(t.Url));   // 轉址後的最終網域也要在白名單
         if (res.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
         {
             File.Delete(part);   // bad resume point -> next attempt starts clean

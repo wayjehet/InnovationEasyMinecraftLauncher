@@ -58,6 +58,16 @@ public class PluginManifest
     /// 想釘選到「更多」頁的入口（需要使用者逐項核准）。
     public ContribDecl Contributes { get; set; } = new();
 
+    // ───── 資料型擴充：模組名稱翻譯包 ─────
+    /// 語言代碼 → 插件資料夾內的 json 檔（{"英文原名": "當地名稱"}）。例：{"zh-TW": "modnames.zh-TW.json"}。
+    /// 純資料、不執行任何程式；main 留空且沒有任何權限的「純翻譯包」匯入後會直接啟用。
+    public Dictionary<string, string> ModNames { get; set; } = new();
+
+    /// 純資料包：沒有 main（不跑 JavaScript）。
+    public bool IsDataOnly => string.IsNullOrWhiteSpace(Main);
+
+    static readonly Regex LangRx = new("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$", RegexOptions.Compiled);
+
     static readonly Regex IdRx = new("^[a-z0-9][a-z0-9._-]{1,39}$", RegexOptions.Compiled);
     static readonly Regex HostRx = new("^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$", RegexOptions.Compiled);
 
@@ -67,8 +77,21 @@ public class PluginManifest
         if (!IdRx.IsMatch(Id)) return Loc.T("PluginModel.011");
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 40) return Loc.T("PluginModel.012");
         if (Version.Length > 20 || Author.Length > 40 || Description.Length > 300) return Loc.T("PluginModel.013");
-        if (string.IsNullOrWhiteSpace(Main) || Path.IsPathRooted(Main) || Main.Contains("..") || !Main.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
+        if (IsDataOnly)
+        {
+            if (ModNames.Count == 0) return Loc.T("PluginModel.014");   // 沒有 main 就至少要帶一份資料
+            if (Permissions.Count > 0 || Secrets.Count > 0 || Exec.Count > 0 || Contributes.Pins.Count > 0 || NetworkHosts.Count > 0)
+                return Loc.T("PluginModel.031");                          // 純資料包不能要權限
+        }
+        else if (Path.IsPathRooted(Main) || Main.Contains("..") || !Main.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
             return Loc.T("PluginModel.014");
+        if (ModNames.Count > 20) return Loc.T("PluginModel.032");
+        foreach (var (lang, file) in ModNames)
+        {
+            if (!LangRx.IsMatch(lang)) return Loc.T("PluginModel.032");
+            if (string.IsNullOrWhiteSpace(file) || Path.IsPathRooted(file) || file.Contains("..") || file.Contains(':')
+                || !file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return Loc.T("PluginModel.032");
+        }
         foreach (var p in Permissions) if (!Perm.All.ContainsKey(p)) return Loc.T("PluginModel.015", p);
         if (ApiVersion is < 1 or > 2) return Loc.T("PluginModel.016");
         if (ApiVersion >= 2)
@@ -126,7 +149,7 @@ public class PluginStore
 {
     public static string Dir => Path.Combine(AppPaths.Root, "plugins");
     static string StatePath => Path.Combine(AppPaths.Root, "plugins.json");
-    static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+    internal static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
     public Dictionary<string, PluginState> States { get; private set; } = new();
 

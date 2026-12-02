@@ -1,3 +1,4 @@
+using IEML.Core.Services.Download;
 using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -141,10 +142,10 @@ public partial class CurseForgeService
     }
 
     // ---------- 搜尋 ----------
-    public async Task<IReadOnlyList<ContentHit>> SearchAsync(string query, ContentKind kind, string mcVersion, LoaderType? loader, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ContentHit>> SearchAsync(string query, ContentKind kind, string mcVersion, LoaderType? loader, CancellationToken ct = default, int offset = 0)
     {
-        var url = $"mods/search?gameId={GameMinecraft}&classId={ClassFor(kind)}&sortField=2&sortOrder=desc&pageSize=20";
-        if (!string.IsNullOrWhiteSpace(query)) url += $"&searchFilter={Uri.EscapeDataString(query.Trim())}";
+        var url = $"mods/search?gameId={GameMinecraft}&classId={ClassFor(kind)}&sortField=2&sortOrder=desc&pageSize=20&index={offset}";
+        if (!string.IsNullOrWhiteSpace(query)) url += $"&searchFilter={Uri.EscapeDataString(ModNames.ResolveQuery(query).Trim())}";
         if (kind != ContentKind.Modpack && !string.IsNullOrEmpty(mcVersion)) url += $"&gameVersion={Uri.EscapeDataString(mcVersion)}";
         if (LoaderFilter(loader, mcVersion, kind) is int lt) url += $"&modLoaderType={lt}";
 
@@ -153,7 +154,7 @@ public partial class CurseForgeService
         foreach (var m in doc.RootElement.GetProperty("data").EnumerateArray())
         {
             string? icon = m.TryGetProperty("logo", out var lg) ? Str(lg, "thumbnailUrl") : null;
-            list.Add(new ContentHit(m.GetProperty("id").GetInt32().ToString(), Str(m, "name") ?? "", Str(m, "summary") ?? "", icon, kind));
+            list.Add(new ContentHit(m.GetProperty("id").GetInt32().ToString(), Str(m, "name") ?? "", Str(m, "summary") ?? "", icon, kind, Slug: Str(m, "slug")));
         }
         return list;
     }
@@ -457,7 +458,7 @@ public partial class CurseForgeService
     public async Task<IReadOnlyList<MapHit>> SearchWorldsAsync(string query, string? mcVersion, int offset = 0, CancellationToken ct = default)
     {
         var url = $"mods/search?gameId={GameMinecraft}&classId={ClassWorlds}&sortField=2&sortOrder=desc&pageSize=20&index={offset}";
-        if (!string.IsNullOrWhiteSpace(query)) url += $"&searchFilter={Uri.EscapeDataString(query.Trim())}";
+        if (!string.IsNullOrWhiteSpace(query)) url += $"&searchFilter={Uri.EscapeDataString(ModNames.ResolveQuery(query).Trim())}";
         if (!string.IsNullOrWhiteSpace(mcVersion)) url += $"&gameVersion={Uri.EscapeDataString(mcVersion.Trim())}";
         using var doc = await Api(HttpMethod.Get, url, null, ct);
         var list = new List<MapHit>();
@@ -538,6 +539,11 @@ public partial class CurseForgeService
         var uri = new Uri(url); DownloadPolicy.Require(uri);
         var (algo, want) = hash.Value;
         if (File.Exists(dest) && string.Equals(HashFile(dest, algo), want, StringComparison.OrdinalIgnoreCase)) return;
+        if (algo == "sha1")   // 交給下載管理器（可在「下載任務」暫停／取消／重試）；md5 的少數檔案走下面原本的路徑
+        {
+            await DownloadManager.Instance.DownloadAsync(url, dest, name, "CurseForge", want.ToLowerInvariant(), null, ct);
+            return;
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         var part = dest + ".part";
         try

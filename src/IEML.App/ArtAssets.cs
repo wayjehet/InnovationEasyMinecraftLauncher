@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Globalization;
 using System.Reflection;
 using System.Windows;
@@ -21,32 +22,70 @@ public static class AppInfo
     }
 }
 
-/// 素材（電繪）載入：先找 %AppData%\InnovationEasyLauncher\Assets，再找 exe 旁邊的 Assets；找不到回傳 null（介面會退回預設樣式）。
+/// 素材（電繪）載入順序：使用者自己的 %AppData%\InnovationEasyLauncher\Assets ＞ 啟用中的資源包（ThemePacks）＞ exe 旁邊的 Assets；找不到回傳 null（介面會退回預設樣式）。
+/// 每一層裡，同一個部位可以是 .mp4／.webm（循環影片）、.gif／.webp（動態圖）或 .png，優先順序也是這樣。
 public static class ArtAssets
 {
     public static string UserDir => Path.Combine(AppPaths.Root, "Assets");
 
-    public static string? Find(string name)
+    /// 支援的素材格式（同一層內依這個順序找）。
+    public static readonly (string Ext, MediaKind Kind)[] MediaExts =
     {
-        foreach (var dir in new[] { UserDir, Path.Combine(AppContext.BaseDirectory, "Assets") })
+        (".mp4", MediaKind.Video), (".webm", MediaKind.Video),
+        (".gif", MediaKind.Animated), (".webp", MediaKind.Animated),
+        (".png", MediaKind.Image),
+    };
+
+    public static bool IsMediaName(string name) => MediaExts.Any(e => name.EndsWith(e.Ext, StringComparison.OrdinalIgnoreCase));
+
+    public static string StripExt(string name)
+    {
+        foreach (var (e, _) in MediaExts)
+            if (name.EndsWith(e, StringComparison.OrdinalIgnoreCase)) return name[..^e.Length];
+        return name;
+    }
+
+    /// 找部位素材（key 可帶或不帶副檔名）。allowVideo=false 時略過影片（靜態用途：縮圖、標誌）。
+    public static ArtFile? Resolve(string key, bool allowVideo = true)
+    {
+        key = StripExt(key.Trim());
+        foreach (var (ext, kind) in MediaExts)
         {
-            var p = Path.Combine(dir, name);
-            if (File.Exists(p)) return p;
+            if (kind == MediaKind.Video && !allowVideo) continue;
+            var p = Path.Combine(UserDir, key + ext);
+            if (File.Exists(p) && !SkinManager.IsFailed(p)) return new ArtFile(p, kind);
+        }
+        if (ThemePackManager.Instance.FindMedia(key, allowVideo) is { } packed) return packed;
+        foreach (var (ext, kind) in MediaExts)
+        {
+            if (kind == MediaKind.Video && !allowVideo) continue;
+            var p = Path.Combine(AppContext.BaseDirectory, "Assets", key + ext);
+            if (File.Exists(p) && !SkinManager.IsFailed(p)) return new ArtFile(p, kind);
         }
         return null;
     }
 
-    public static BitmapImage? Load(string? name)
+    public static string? Find(string name)
+    {
+        var user = Path.Combine(UserDir, name);
+        if (File.Exists(user)) return user;
+        if (ThemePackManager.Instance.Find(name) is { } packed) return packed;
+        var local = Path.Combine(AppContext.BaseDirectory, "Assets", name);
+        return File.Exists(local) ? local : null;
+    }
+
+    /// 靜態載入：PNG 直接讀、動圖取第一格、影片略過（回傳 null）。
+    public static BitmapSource? Load(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
-        var path = Find(name);
-        if (path is null) return null;
+        if (Resolve(name, allowVideo: false) is not { } f) return null;
+        if (f.Kind == MediaKind.Animated) return SkinMediaDecoder.FirstFrame(f.Path);
         try
         {
             var bi = new BitmapImage();
             bi.BeginInit();
             bi.CacheOption = BitmapCacheOption.OnLoad;   // 讀完就放開檔案，不會鎖住
-            bi.UriSource = new Uri(path);
+            bi.UriSource = new Uri(f.Path);
             bi.EndInit();
             bi.Freeze();
             return bi;

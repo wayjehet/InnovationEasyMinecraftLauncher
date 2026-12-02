@@ -163,3 +163,23 @@ ieml.exec.run({ id: 'ffmpeg', args: ['-version'], timeoutMs: 10000 },
 任何非同步 callback（彈窗、`http.request`、`http.stream`、`exec.run`）執行完後，`PluginRuntime` 會觸發 `PageInvalidated`，
 開著的 `PluginPageView` 在 150 ms 內合併通知後重新呼叫 `render`；自動重畫時保留捲動位置與使用者目前輸入的值（`_keep`）。
 插件不應在 `render` 裡發請求／彈窗／exec（會形成迴圈）；`PluginRuntime.DialogQuota` 另外限制彈窗：同時 1 個、每分鐘 6 個。
+
+---
+
+## 匯入 zip 與「模組名翻譯包」（1.3.7+）
+
+**匯入**：「更多 → 插件 → 匯入插件（zip）」，或把 .zip 直接拖進插件頁。zip 的根目錄（或只包一層資料夾）要有 `plugin.json`；解壓前會擋掉路徑跳出（zip-slip）、限制 500 檔／單檔 20 MB／總計 50 MB，先解到暫存再驗證 manifest，通過才換進 `%AppData%\InnovationEasyLauncher\plugins\<id>\`（同 id 即更新，舊版先備份、成功才刪；使用者的授權設定保留，新增的權限仍不會自動授權）。
+
+**翻譯包（純資料）**：`main` 留空、不宣告任何權限／金鑰／exec／網域／釘選，改用 `modNames`：
+
+```json
+{
+  "id": "my-modnames", "name": "我的模組名翻譯", "version": "1.0.0",
+  "main": "",
+  "modNames": { "zh-TW": "modnames.zh-TW.json", "zh-CN": "modnames.zh-CN.json" }
+}
+```
+
+每個 json 是 `{"英文原名": "當地名稱"}`。純翻譯包不跑任何程式碼，所以匯入後**直接啟用**；停用或移除就立刻失效。優先順序：內建 `Lang\modnames.*.json` ＜ 啟用中的翻譯包 ＜ `%AppData%\InnovationEasyLauncher\Lang\modnames.*.json`。搜尋時輸入中文也會透過所有翻譯包反查英文原名。
+
+程式碼：`IEML.Core/Plugins/PluginInstaller.cs`（匯入）、`ModNames.SetPacks`（接入翻譯）、`PluginManager.ImportZip／ApplyModNamePacks`。範例見 `modnames-example.zip`。

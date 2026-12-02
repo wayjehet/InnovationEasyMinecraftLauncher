@@ -61,11 +61,45 @@ public sealed class PluginManager
             if (st.Enabled) StartPlugin(p);
         }
         _store.Save();
+        ApplyModNamePacks();
         RaiseChanged();
+    }
+
+    /// 把「已啟用」插件提供的模組名翻譯檔交給 ModNames（停用／移除的插件立刻失效）。
+    void ApplyModNamePacks()
+    {
+        var packs = new List<(string, string)>();
+        foreach (var p in Installed.Where(p => p.Error is null && p.Manifest.ModNames.Count > 0 && _store.StateOf(p.Manifest.Id).Enabled))
+        {
+            var root = Path.GetFullPath(p.Dir) + Path.DirectorySeparatorChar;
+            foreach (var (lang, file) in p.Manifest.ModNames)
+            {
+                var full = Path.GetFullPath(Path.Combine(p.Dir, file));
+                if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full)) packs.Add((lang, full));
+            }
+        }
+        ModNames.SetPacks(packs);
+    }
+
+    /// 匯入插件 zip（含翻譯包）。純資料的翻譯包不需要任何權限，匯入後直接啟用；有程式碼的插件維持預設停用，要使用者自己啟用並勾權限。
+    public PluginInstaller.Result ImportZip(string zipPath)
+    {
+        var r = PluginInstaller.InstallFromZip(zipPath);
+        if (!r.Ok) { Log("import", r.Message); return r; }
+        if (r.DataOnly && r.Id is not null)
+        {
+            _store.Load();
+            _store.StateOf(r.Id).Enabled = true;
+            _store.Save();
+        }
+        LoadAll();
+        Log(r.Id ?? "import", r.Message);
+        return r;
     }
 
     void StartPlugin(InstalledPlugin p)
     {
+        if (p.Manifest.IsDataOnly) return;                 // 純資料包沒有程式碼可跑
         var rt = new PluginRuntime(p, _store.StateOf(p.Manifest.Id), this);
         Running[p.Manifest.Id] = rt;
         rt.Start();
@@ -81,6 +115,7 @@ public sealed class PluginManager
         _store.Save();
         if (Running.TryGetValue(id, out var old)) { old.Stop(); Running.Remove(id); }
         if (on) StartPlugin(p);
+        ApplyModNamePacks();
         RaiseChanged();
     }
 

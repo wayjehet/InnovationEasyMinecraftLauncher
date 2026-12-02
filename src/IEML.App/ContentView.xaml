@@ -65,9 +65,9 @@
               <DataTemplate>
                 <DockPanel Margin="0,4">
                   <Button DockPanel.Dock="Right" Content="{l:T Common.016}" Click="Install_Click" Padding="12,4" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                  <Image DockPanel.Dock="Left" Source="{Binding IconUrl}" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                  <Image DockPanel.Dock="Left" local:IconLoader.Url="{Binding IconUrl}" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top"/>
                   <StackPanel>
-                    <TextBlock Text="{Binding Title}" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding DisplayTitle}" FontWeight="Bold"/>
                     <TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="{Binding DownloadsText}" Foreground="{DynamicResource AccentBrush}" FontSize="11"/>

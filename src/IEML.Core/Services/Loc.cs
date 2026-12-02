@@ -13,10 +13,26 @@ public sealed record LangItem(string Code, string Name);
 public sealed class Loc : INotifyPropertyChanged
 {
     public static Loc Instance { get; } = new();
-    public static readonly LangItem[] Languages =
+    /// 內建的四種語言。
+    public static readonly LangItem[] BuiltIn =
     {
         new("zh-TW", "繁體中文"), new("zh-CN", "简体中文"), new("ja", "日本語"), new("en", "English"),
     };
+    /// 資源包提供的語言檔（由 ThemePackManager.HookLanguage 設定）：語言代碼 → 檔案路徑（低優先 → 高優先）。
+    public static Func<string, IEnumerable<string>>? PackFiles { get; set; }
+    /// 資源包新增的語言（內建四種以外）。
+    public static Func<IEnumerable<LangItem>>? PackLanguages { get; set; }
+    /// 所有可選的語言＝內建 ＋ 啟用中資源包新增的。
+    public static LangItem[] Languages
+    {
+        get
+        {
+            var list = new List<LangItem>(BuiltIn);
+            try { if (PackLanguages?.Invoke() is { } extra) list.AddRange(extra); } catch { }
+            return list.ToArray();
+        }
+    }
+    static string? _pending;   // 已儲存、但目前還找不到的語言（資源包沒啟用）；資源包回來時自動切回
     const string Fallback = "zh-TW";
 
     Dictionary<string, string> _cur = new(), _fb = new();
@@ -34,7 +50,7 @@ public sealed class Loc : INotifyPropertyChanged
     {
         var code = "";
         try { if (File.Exists(SettingPath)) code = File.ReadAllText(SettingPath).Trim(); } catch { }
-        if (!Languages.Any(l => l.Code == code)) code = FromSystem();
+        if (!BuiltIn.Any(l => l.Code == code)) { if (code.Length > 0) _pending = code; code = FromSystem(); }   // 資源包的語言要等資源包接上才認得（App 啟動後呼叫 Reload）
         Instance._fb = Load(Fallback);
         Instance._cur = code == Fallback ? Instance._fb : Load(code);
         Instance._lang = code;
@@ -54,11 +70,14 @@ public sealed class Loc : INotifyPropertyChanged
     static Dictionary<string, string> Load(string code)
     {
         var d = new Dictionary<string, string>();
-        foreach (var dir in new[] { Path.Combine(AppContext.BaseDirectory, "Lang"), Path.Combine(AppPaths.Root, "Lang") })
+        // 蓋的順序：內建 → 資源包（清單上面的優先）→ 使用者自己的 %AppData%\Lang
+        var paths = new List<string> { Path.Combine(AppContext.BaseDirectory, "Lang", code + ".json") };
+        try { if (PackFiles?.Invoke(code) is { } pf) paths.AddRange(pf); } catch { }
+        paths.Add(Path.Combine(AppPaths.Root, "Lang", code + ".json"));
+        foreach (var p in paths)
         {
             try
             {
-                var p = Path.Combine(dir, code + ".json");
                 if (!File.Exists(p)) continue;
                 var part = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(p));
                 if (part != null) foreach (var kv in part) d[kv.Key] = kv.Value;
@@ -71,10 +90,25 @@ public sealed class Loc : INotifyPropertyChanged
     public static void SetLanguage(string code)
     {
         if (code == Instance._lang || !Languages.Any(l => l.Code == code)) return;
+        _pending = null;
         Instance._cur = code == Fallback ? Instance._fb : Load(code);
         Instance._lang = code;
         try { File.WriteAllText(SettingPath, code); } catch { }
         Instance.PropertyChanged?.Invoke(Instance, new PropertyChangedEventArgs(nameof(Language)));
+        LanguageChanged?.Invoke();
+    }
+
+    /// 重新載入語言檔並立刻套用（資源包啟用／停用／匯入／移除之後呼叫）。
+    public static void Reload()
+    {
+        var i = Instance;
+        var want = _pending ?? i._lang;
+        if (Languages.Any(l => l.Code == want)) _pending = null;
+        else { _pending = want; want = FromSystem(); }   // 提供這個語言的資源包不在了：暫時退回系統語言，資源包回來會自動切回
+        i._fb = Load(Fallback);
+        i._cur = want == Fallback ? i._fb : Load(want);
+        i._lang = want;
+        i.PropertyChanged?.Invoke(i, new PropertyChangedEventArgs(nameof(Language)));
         LanguageChanged?.Invoke();
     }
 

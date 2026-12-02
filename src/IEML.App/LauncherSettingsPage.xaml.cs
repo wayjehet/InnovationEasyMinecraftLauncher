@@ -15,6 +15,14 @@ public partial class LauncherSettingsPage : UserControl
         AutoUpdateBox.IsChecked = UpdateSettings.AutoCheck;
         VersionText.Text = $"Innovation Easy Minecraft Launcher  {AppInfo.Version}";
         SkinHost.Content = new SkinEditor();
+        RefreshLanguages();
+        Loaded += (_, _) => { ThemePackManager.Instance.Changed -= RefreshLanguages; ThemePackManager.Instance.Changed += RefreshLanguages; };
+        Unloaded += (_, _) => ThemePackManager.Instance.Changed -= RefreshLanguages;
+    }
+
+    /// 資源包可能新增語言：清單跟著更新。
+    void RefreshLanguages()
+    {
         LangBox.ItemsSource = Loc.Languages;
         LangBox.SelectedValue = Loc.Instance.Language;
     }

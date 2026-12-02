@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => { UpdateService.CleanupOld(); try { await mainVm.AutoCheckUpdateAsync(); } catch { } };   // 啟動時背景檢查更新
         // 素材換皮：監看素材資料夾，圖片一變動畫面立刻更新；標誌有圖就顯示圖，沒有就顯示文字 IEML
         SkinManager.Instance.Start();
+        SkinMotion.Attach(this);   // 視窗最小化時暫停動態圖／影片
         SkinManager.Instance.Changed += ApplyLogo;
         ApplyLogo();
         LoadTheme();
@@ -420,6 +421,11 @@ public partial class MainWindow : Window
         panel.Children.Add(swatches);
         panel.Children.Add(Dyn(new TextBlock { Text = Loc.T("MainWindow.022"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,8) }, TextBlock.ForegroundProperty, "MutedBrush"));
         panel.Children.Add(editor);
+
+        panel.Children.Add(new TextBlock { Text = Loc.T("ThemePack.001"), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,20,0,8) });
+        panel.Children.Add(new ThemePackEditor(
+            colors => { foreach (var kv in colors) _theme.Set(kv.Key, kv.Value); editor.Refresh(); ApplyTheme(); },
+            () => ThemeSettings.Parts.ToDictionary(p => p.Key, p => _theme.Get(p.Key))));
 
         panel.Children.Add(new TextBlock { Text = Loc.T("MainWindow.023"), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,20,0,8) });
         panel.Children.Add(new SkinEditor());

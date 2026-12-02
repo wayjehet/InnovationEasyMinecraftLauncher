@@ -52,8 +52,6 @@ public sealed class SkinEditor : StackPanel
 
         var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
         bar.Children.Add(MakeButton(Loc.T("SkinEditor.001"), OpenFolder));
-        bar.Children.Add(MakeButton(Loc.T("SkinEditor.002"), ExportPack));
-        bar.Children.Add(MakeButton(Loc.T("SkinEditor.003"), ImportPack));
         bar.Children.Add(MakeButton(Loc.T("SkinEditor.004"), ClearAll));
         Children.Add(bar);
         Children.Add(Hint(Loc.T("SkinEditor.005") +
@@ -71,7 +69,7 @@ public sealed class SkinEditor : StackPanel
         for (int i = 0; i < slots.Count; i++)
         {
             var sl = slots[i];
-            bool has = sm.Get(sl.Key) is not null;
+            bool has = sm.Has(sl.Key);
             combo.Items.Add(new ComboBoxItem { Content = $"{(has ? "● " : "○ ")}{sl.Group} ▸ {sl.Title}", Tag = sl.Key });
             if (sl.Key == _selectedKey) selIndex = i;
         }
@@ -82,11 +80,12 @@ public sealed class SkinEditor : StackPanel
         };
         Children.Add(combo);
         Children.Add(Hint(Loc.T("SkinEditor.009")));
+        Children.Add(Hint(Loc.T("SkinEditor.032")));
 
         var slot = slots.FirstOrDefault(x => x.Key == _selectedKey);
         if (slot is null) return;
         Children.Add(Row(slot.Key, slot.Title, slot.Hint, false));
-        if (sm.Get(slot.Key) is not null && slot.Key != "logo") Children.Add(OptionsRow(slot));
+        if (sm.Has(slot.Key) && slot.Key != "logo") Children.Add(OptionsRow(slot));
         if (slot.States)
             foreach (var (suffix, title) in SkinManager.StateInfo)
                 Children.Add(Row(slot.Key + suffix, "└ " + title, "", true));
@@ -104,17 +103,20 @@ public sealed class SkinEditor : StackPanel
         {
             Width = 48, Height = 30, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1),
             Background = Res("WindowBg"), BorderBrush = Res("LineBrush"), HorizontalAlignment = HorizontalAlignment.Left,
-            Child = new Image { Source = sm.Get(key), Stretch = Stretch.Uniform, Margin = new Thickness(2) }
+            Child = sm.Get(key) is { } thumbImg
+                ? new Image { Source = thumbImg, Stretch = Stretch.Uniform, Margin = new Thickness(2) }
+                : sm.Has(key) ? new TextBlock { Text = "▶", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("MutedBrush") }
+                : null
         };
         g.Children.Add(thumb);
 
-        bool user = sm.HasUserFile(key), any = sm.Get(key) is not null;
+        bool user = sm.HasUserFile(key), any = sm.Has(key);
         string status = user ? Loc.T("SkinEditor.010") : any ? Loc.T("SkinEditor.011") : Loc.T("SkinEditor.012");
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(new TextBlock
         {
-            Text = status + (string.IsNullOrEmpty(hint) ? "" : "　" + hint) + "　" + key + ".png",
+            Text = status + (string.IsNullOrEmpty(hint) ? "" : "　" + hint) + "　" + key + (System.IO.Path.GetExtension(sm.UserFile(key) ?? "") is { Length: > 0 } ue ? ue : ".png"),
             Foreground = Res("MutedBrush"), FontSize = 10.5, TextWrapping = TextWrapping.Wrap
         });
         Grid.SetColumn(text, 1);
@@ -163,7 +165,7 @@ public sealed class SkinEditor : StackPanel
     // ---------- 動作 ----------
     void Pick(string key)
     {
-        var dlg = new OpenFileDialog { Title = Loc.T("SkinEditor.017"), Filter = Loc.T("SkinEditor.018") };
+        var dlg = new OpenFileDialog { Title = Loc.T("SkinEditor.017"), Filter = Loc.T("SkinEditor.031") };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try { SkinManager.Instance.Import(key, dlg.FileName); }
         catch (Exception ex) { _ = Dialogs.InfoAsync(Loc.T("SkinEditor.019"), ex.Message); }
@@ -183,32 +185,6 @@ public sealed class SkinEditor : StackPanel
             Process.Start(new ProcessStartInfo(ArtAssets.UserDir) { UseShellExecute = true });
         }
         catch (Exception ex) { _ = Dialogs.InfoAsync(Loc.T("SkinEditor.021"), ex.Message); }
-    }
-
-    async void ExportPack()
-    {
-        var dlg = new SaveFileDialog { Title = Loc.T("SkinEditor.002"), FileName = "IEML-skin.zip", Filter = Loc.T("SkinEditor.022") };
-        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-        try
-        {
-            int n = SkinManager.Instance.ExportPack(dlg.FileName);
-            if (n == 0) { try { File.Delete(dlg.FileName); } catch { } await Dialogs.InfoAsync(Loc.T("SkinEditor.002"), Loc.T("SkinEditor.023")); }
-            else await Dialogs.InfoAsync(Loc.T("SkinEditor.002"), Loc.T("SkinEditor.024", n));
-        }
-        catch (Exception ex) { await Dialogs.InfoAsync(Loc.T("SkinEditor.025"), ex.Message); }
-    }
-
-    async void ImportPack()
-    {
-        var dlg = new OpenFileDialog { Title = Loc.T("SkinEditor.003"), Filter = Loc.T("SkinEditor.022") };
-        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-        if (!await Dialogs.ConfirmAsync(Loc.T("SkinEditor.003"), Loc.T("SkinEditor.026"), Loc.T("Common.081"), Loc.T("Common.034"))) return;
-        try
-        {
-            int n = SkinManager.Instance.ImportPack(dlg.FileName);
-            await Dialogs.InfoAsync(Loc.T("SkinEditor.003"), n == 0 ? Loc.T("SkinEditor.027") : Loc.T("SkinEditor.028", n));
-        }
-        catch (Exception ex) { await Dialogs.InfoAsync(Loc.T("SkinEditor.029"), ex.Message); }
     }
 
     async void ClearAll()

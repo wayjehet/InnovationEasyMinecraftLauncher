@@ -1,3 +1,4 @@
+using IEML.Core.Services.Download;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -51,7 +52,7 @@ public partial class ModrinthService : IModrinthService
             else if (q.Environment == "server") facets.Add(new[] { "server_side:required", "server_side:optional" });
         }
         var sort = q.Sort is "downloads" or "follows" or "newest" or "updated" ? q.Sort : "relevance";
-        var url = $"search?query={Uri.EscapeDataString(q.Text ?? "")}&limit={q.Limit}&offset={q.Offset}&index={sort}" +
+        var url = $"search?query={Uri.EscapeDataString(ModNames.ResolveQuery(q.Text))}&limit={q.Limit}&offset={q.Offset}&index={sort}" +
                   $"&facets={Uri.EscapeDataString(JsonSerializer.Serialize(facets))}";
         using var doc = await GetJson(url, ct);
         var list = new List<ContentHit>();
@@ -60,7 +61,8 @@ public partial class ModrinthService : IModrinthService
                 h.GetProperty("description").GetString() ?? "",
                 h.TryGetProperty("icon_url", out var ic) && ic.ValueKind == JsonValueKind.String ? ic.GetString() : null, q.Kind,
                 h.TryGetProperty("downloads", out var dl) && dl.ValueKind == JsonValueKind.Number ? dl.GetInt64() : 0,
-                h.TryGetProperty("author", out var au) && au.ValueKind == JsonValueKind.String ? au.GetString() : null));
+                h.TryGetProperty("author", out var au) && au.ValueKind == JsonValueKind.String ? au.GetString() : null,
+                h.TryGetProperty("slug", out var sg) && sg.ValueKind == JsonValueKind.String ? sg.GetString() : null));
         var total = doc.RootElement.TryGetProperty("total_hits", out var th) ? th.GetInt32() : list.Count;
         return new ContentPage(list, total);
     }
@@ -185,18 +187,8 @@ public partial class ModrinthService : IModrinthService
         var uri = new Uri(url); DownloadPolicy.Require(uri);
         sha1 = sha1.ToLowerInvariant();
         if (File.Exists(dest) && Sha1Of(dest) == sha1) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-        var part = dest + ".part";
-        try
-        {
-            using var res = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
-            res.EnsureSuccessStatusCode();
-            DownloadPolicy.Require(res.RequestMessage?.RequestUri ?? uri);
-            await using (var fs = File.Create(part)) await res.Content.CopyToAsync(fs, ct);
-            if (Sha1Of(part) != sha1) throw new InvalidDataException(Loc.T("Common.100", name));
-            File.Move(part, dest, true);
-        }
-        catch { try { if (File.Exists(part)) File.Delete(part); } catch { } throw; }
+        // 交給下載管理器：可以在「下載中心 → 下載任務」暫停／取消／重試；斷點續傳、SHA-1 驗證、轉址後網域檢查都在引擎裡
+        await DownloadManager.Instance.DownloadAsync(url, dest, name, "Modrinth", sha1, null, ct);
     }
 
     static string Sha1Of(string path)

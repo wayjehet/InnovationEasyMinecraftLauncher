@@ -72,15 +72,10 @@ public partial class ProjectDetailView : UserControl
 
     void SetIcon(string? url)
     {
-        IconImage.Source = null; IconBorder.Visibility = Visibility.Collapsed;
+        IconLoader.SetUrl(IconImage, null); IconImage.Source = null; IconBorder.Visibility = Visibility.Collapsed;
         if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) return;
-        try
-        {
-            var bi = new BitmapImage();
-            bi.BeginInit(); bi.UriSource = u; bi.DecodePixelWidth = 96; bi.CacheOption = BitmapCacheOption.OnLoad; bi.EndInit();
-            IconImage.Source = bi; IconBorder.Visibility = Visibility.Visible;
-        }
-        catch { /* 圖示載入失敗就不顯示，不影響其他功能 */ }
+        IconBorder.Visibility = Visibility.Visible;
+        IconLoader.SetUrl(IconImage, url);   // 背景載入；WebP 也能顯示
     }
 
     async Task LoadLongDescAsync(ContentHit hit)

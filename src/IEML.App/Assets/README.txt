@@ -52,3 +52,18 @@
 
 注意：舊版的 avatar_default.png 一直沒有接上畫面，已從清單移除。
 圖片會轉成 PNG 存放；單張上限 20 MB、8192×8192。
+
+【資源包（主題包）】1.3.8
+  設置頁 →「資源包（主題包）」可匯入／匯出 zip，格式仿 Minecraft 材質包：
+    pack.mcmeta                                 名稱、作者、配色（ieml.colors）
+    pack.png                                    預覽圖（選用）
+    assets/ieml/textures/gui/部位名.png          圖（也可有 部位名_hover／_pressed／_disabled.png）
+    assets/ieml/textures/gui/部位名.png.mcmeta   {"gui":{"scaling":{"type":"nine_slice","border":8}},"ieml":{"pixel":true}}
+  匯入後直接啟用（可同時啟用多個，卡片可拖曳調整順序／啟用／停用，.zip 可直接拖進去匯入），不會動到你自己放的圖。圖片優先順序：你自己的 Assets\ ＞ 啟用中的資源包（清單上面的優先）＞ exe 旁的 Assets\。
+  舊版素材包（根目錄 PNG ＋ skin.json）也能匯入。詳見 docs\THEMEPACKS.md。
+
+【動態圖與循環影片】1.4.0
+  每個部位除了 PNG，也可以放 部位名.gif／.webp（動態圖）或 部位名.mp4／.webm（靜音循環影片），放進 %AppData%\\InnovationEasyLauncher\\Assets\\ 或資源包都行；設置頁「選圖」也能直接選。
+  同一層裡：影片 ＞ 動圖 ＞ PNG。影片不支援九宮格。視窗最小化時自動暫停。詳見 docs\\THEMEPACKS.md。
+【語言包】1.4.0
+  資源包的 assets/ieml/lang/語言代碼.json 可新增或覆蓋語言，pack.mcmeta 的 ieml.languages 設定顯示名稱。詳見 docs\\THEMEPACKS.md。

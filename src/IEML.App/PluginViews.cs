@@ -180,6 +180,8 @@ public sealed class PluginsPage : UserControl
         _mgr = mgr;
         PluginUi.MergeStyles(this);
         SetResourceReference(ForegroundProperty, "TextBrush");
+        AllowDrop = true;
+        Background = System.Windows.Media.Brushes.Transparent;   // 讓空白處也接得到拖放
 
         var top = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
         var bar = new WrapPanel();
@@ -188,8 +190,11 @@ public sealed class PluginsPage : UserControl
         var reload = new Button { Content = Loc.T("PluginViews.006"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
         reload.SetResourceReference(StyleProperty, "GhostButton");
         reload.Click += (_, _) => _mgr.LoadAll();
-        bar.Children.Add(open); bar.Children.Add(reload);
+        var import = new Button { Content = Loc.T("PluginViews.031"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 6) };
+        import.Click += (_, _) => PickAndImport();
+        bar.Children.Add(import); bar.Children.Add(open); bar.Children.Add(reload);
         top.Children.Add(bar);
+        top.Children.Add(PluginUi.Text(Loc.T("PluginViews.032"), 12, muted: true));
         top.Children.Add(PluginUi.Text(Loc.T("PluginViews.007"), 12, muted: true));
 
         var dock = new DockPanel { Margin = new Thickness(8) };
@@ -200,6 +205,36 @@ public sealed class PluginsPage : UserControl
 
         Loaded += (_, _) => { _mgr.Changed += Rebuild; Rebuild(); };
         Unloaded += (_, _) => _mgr.Changed -= Rebuild;
+    }
+
+    // ───────────── 匯入 zip ─────────────
+    void PickAndImport()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = Loc.T("PluginViews.033"), Multiselect = true };
+        if (dlg.ShowDialog() == true) ImportFiles(dlg.FileNames);
+    }
+
+    async void ImportFiles(IEnumerable<string> paths)
+    {
+        foreach (var f in paths.Where(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+        {
+            var r = _mgr.ImportZip(f);
+            if (r.Ok) _mgr.Toast(r.Message + (r.DataOnly ? "" : Loc.T("PluginViews.034")), false);
+            else await Dialogs.InfoAsync(Loc.T("PluginViews.035"), r.Message);
+        }
+    }
+
+    protected override void OnPreviewDragOver(DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effects = DragDropEffects.Copy; e.Handled = true; }
+        base.OnPreviewDragOver(e);
+    }
+
+    protected override void OnPreviewDrop(DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        { e.Handled = true; ImportFiles(files); }
+        base.OnPreviewDrop(e);
     }
 
     void Rebuild()
@@ -216,6 +251,8 @@ public sealed class PluginsPage : UserControl
             var body = new StackPanel();
             body.Children.Add(PluginUi.Text($"{m.Name}　v{m.Version}" + (m.Author.Length > 0 ? Loc.T("PluginViews.009", m.Author) : ""), 15, bold: true));
             if (m.Description.Length > 0) body.Children.Add(PluginUi.Text(m.Description, 12, muted: true));
+            if (m.ModNames.Count > 0)
+                body.Children.Add(PluginUi.Text(Loc.T("PluginViews.036", string.Join("、", m.ModNames.Keys)), 12, muted: true));
 
             if (p.Error is not null)
             {

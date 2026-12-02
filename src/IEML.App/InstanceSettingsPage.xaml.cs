@@ -152,11 +152,38 @@ public partial class InstanceSettingsPage : UserControl
         _close(true);
     }
 
+    CancellationTokenSource? _repairCts;
+
+    /// 修復實例：用「已儲存」的設定，重新檢查並補齊遊戲檔案；完成後下次啟動直接用。
+    async void Repair_Click(object s, RoutedEventArgs e)
+    {
+        if (_repairCts is not null) return;
+        if (!await Dialogs.ConfirmAsync(Loc.T("InstanceSettingsPage.034"), Loc.T("InstanceSettingsPage.036"), Loc.T("InstanceSettingsPage.034"))) return;
+        _repairCts = new CancellationTokenSource();
+        RepairBtn.IsEnabled = false; RepairBar.Value = 0; RepairBar.Visibility = Visibility.Visible;
+        RepairText.Text = Loc.T("InstanceSettingsPage.037");
+        try
+        {
+            var progress = new Progress<(string Stage, double Percent)>(p =>
+            {
+                RepairText.Text = p.Percent > 0 ? $"{p.Stage}  {p.Percent:0}%" : p.Stage;
+                RepairBar.Value = p.Percent;
+            });
+            await new GameInstaller(_instances).RepairAsync(Config.Id, progress, _repairCts.Token);
+            RepairBar.Value = 100;
+            RepairText.Text = Loc.T("InstanceSettingsPage.038");
+        }
+        catch (OperationCanceledException) { RepairText.Text = Loc.T("InstanceSettingsPage.040"); }
+        catch (Exception ex) { RepairText.Text = Loc.T("InstanceSettingsPage.039", ex.Message); }
+        finally { _repairCts = null; RepairBtn.IsEnabled = true; }
+    }
+
     void Cancel_Click(object s, RoutedEventArgs e) { Discard(); _close(false); }
 
     /// 放棄修改：文字框是雙向綁定，直接改了 Config，所以要從開頁時的備份還原。
     public void Discard()
     {
+        _repairCts?.Cancel();
         if (_backup is null) return;
         var o = System.Text.Json.JsonSerializer.Deserialize<InstanceConfig>(_backup);
         if (o is null) return;

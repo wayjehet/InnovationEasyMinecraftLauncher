@@ -9,6 +9,7 @@ public partial class App : System.Windows.Application
     public App()
     {
         Loc.Init();   // 語言系統：必須在任何視窗建立之前
+        ThemePackManager.HookLanguage();   // 資源包裡的語言檔／模組名稱對照接進語言系統
         // 介面執行緒上沒人接的例外：記錄下來並提示，而不是整個程式無聲消失
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         // 其他執行緒的例外：只能記錄（.NET 會結束程式，但至少留下原因）

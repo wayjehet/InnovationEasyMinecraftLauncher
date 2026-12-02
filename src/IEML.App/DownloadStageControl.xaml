@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:IEML.App">
   <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="B2V"/>
     <!-- 只作用在下載頁：深色輸入框／勾選框（其他視窗還是預設淺色，不受影響） -->
     <Style TargetType="TextBox">
       <Setter Property="Background" Value="#FF131313"/>
@@ -22,6 +23,7 @@
           <Button x:Name="ContentTab" Content="{l:T DownloadStageControl.003}" Width="74" Height="32" Margin="0,0,6,6" Click="Tab_Click" Tag="content"/>
           <Button Content="{l:T DownloadStageControl.004}" Height="32" Padding="12,0" Margin="0,0,6,6" Click="ImportLocal_Click" ToolTip="{l:T DownloadStageControl.005}"/>
           <Button x:Name="MapsTab" Content="{l:T Common.035}" Width="74" Height="32" Margin="0,0,6,6" Click="Maps_Click" ToolTip="{l:T DownloadStageControl.006}"/>
+          <Button x:Name="TasksTab" Content="{l:T DownloadStageControl.020}" Height="32" Padding="12,0" Margin="0,0,6,6" Click="Tab_Click" Tag="tasks"/>
         </WrapPanel>
       </StackPanel>
     </Border>
@@ -64,8 +66,12 @@
           <DataTemplate>
             <DockPanel Margin="4">
               <Button DockPanel.Dock="Right" Content="{l:T Common.016}" Padding="12,4" Margin="8,0,0,0" VerticalAlignment="Center" Tag="{Binding}" Click="InstallHit_Click"/>
+              <!-- 圖標：背景下載，WebP 也能顯示（見 IconLoader） -->
+              <Border DockPanel.Dock="Left" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top" CornerRadius="6" Background="#FF222222" ClipToBounds="True">
+                <Image local:IconLoader.Url="{Binding IconUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+              </Border>
               <StackPanel>
-                <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding DisplayTitle}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Text="{Binding Description}" Foreground="#FF888888" TextWrapping="Wrap" MaxHeight="36"/>
                 <TextBlock Text="{Binding DownloadsText}" Foreground="#FF00AAAA" FontSize="11"/>
               </StackPanel>
@@ -73,8 +79,53 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock x:Name="ContentStatus" Grid.Row="2" Foreground="#FF888888" TextWrapping="Wrap"/>
+      <DockPanel Grid.Row="2">
+        <StackPanel x:Name="Pager" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Collapsed">
+          <Button x:Name="PrevBtn" Content="{l:T DownloadStageControl.036}" Click="Prev_Click" Padding="12,4"/>
+          <TextBlock x:Name="PageText" VerticalAlignment="Center" Margin="10,0" Foreground="#FF888888"/>
+          <Button x:Name="NextBtn" Content="{l:T DownloadStageControl.037}" Click="Next_Click" Padding="12,4"/>
+        </StackPanel>
+        <TextBlock x:Name="ContentStatus" Foreground="#FF888888" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
       <local:ProjectDetailView x:Name="Detail" Grid.RowSpan="3" Visibility="Collapsed"/>
+    </Grid>
+
+    <!-- 下載任務：管理正在下載的東西 -->
+    <Grid x:Name="TasksPanel" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+        <Button Content="{l:T DownloadStageControl.021}" Height="32" Padding="12,0" Margin="0,0,6,0" Click="PauseAll_Click"/>
+        <Button Content="{l:T DownloadStageControl.022}" Height="32" Padding="12,0" Margin="0,0,6,0" Click="ResumeAll_Click"/>
+        <Button Content="{l:T DownloadStageControl.023}" Height="32" Padding="12,0" Click="ClearFinished_Click"/>
+      </WrapPanel>
+      <ListBox x:Name="TaskList" Grid.Row="1" HorizontalContentAlignment="Stretch" Background="#FF131313"
+               BorderBrush="{DynamicResource LineBrush}" Foreground="{DynamicResource TextBrush}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel Margin="4">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                <Button Content="{l:T DownloadStageControl.025}" Tag="{Binding}" Click="TaskPause_Click" Padding="10,3" Margin="0,0,4,0"
+                        Visibility="{Binding CanPause, Converter={StaticResource B2V}}"/>
+                <Button Content="{l:T DownloadStageControl.026}" Tag="{Binding}" Click="TaskResume_Click" Padding="10,3" Margin="0,0,4,0"
+                        Visibility="{Binding CanResume, Converter={StaticResource B2V}}"/>
+                <Button Content="{l:T DownloadStageControl.027}" Tag="{Binding}" Click="TaskCancel_Click" Padding="10,3" Margin="0,0,4,0"
+                        Visibility="{Binding CanCancel, Converter={StaticResource B2V}}"/>
+                <Button Content="{l:T DownloadStageControl.028}" Tag="{Binding}" Click="TaskRetry_Click" Padding="10,3"
+                        Visibility="{Binding CanRetry, Converter={StaticResource B2V}}"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding SourceText}" Foreground="#FF888888" FontSize="11"/>
+                <ProgressBar Style="{StaticResource DarkProgress}" Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay}" Margin="0,5,0,4"/>
+                <TextBlock Text="{Binding StatusText}" Foreground="#FF00AAAA" FontSize="11" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock x:Name="TasksEmpty" Grid.Row="1" Text="{l:T DownloadStageControl.024}" Foreground="#FF888888" TextWrapping="Wrap"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" IsHitTestVisible="False"/>
     </Grid>
     </Grid>
 

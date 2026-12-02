@@ -61,7 +61,7 @@
               <DataTemplate>
                 <DockPanel Margin="0,4">
                   <Button DockPanel.Dock="Right" Content="{l:T MapsPage.005}" Click="Install_Click" Padding="10,4" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                  <Image DockPanel.Dock="Left" Source="{Binding IconUrl}" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                  <Image DockPanel.Dock="Left" l:IconLoader.Url="{Binding IconUrl}" Width="48" Height="48" Margin="0,0,10,0" VerticalAlignment="Top"/>
                   <StackPanel>
                     <TextBlock Text="{Binding Title}" FontWeight="Bold"/>
                     <TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
