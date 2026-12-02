@@ -418,6 +418,7 @@ public partial class MainWindow : Window
 
         var panel = new StackPanel { Margin = new Thickness(4) };
         panel.Children.Add(new GeneralSettingsPanel(Vm));   // 語言、CurseForge 金鑰、檢查更新
+        panel.Children.Add(new GoogleDriveBackupPanel(Vm));
         panel.Children.Add(new TextBlock { Text = Loc.T("MainWindow.020"), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) });
         var editor = new ThemeEditor(_theme, () => ApplyTheme());
         panel.Children.Add(Dyn(new TextBlock { Text = Loc.T("MainWindow.021"), Margin = new Thickness(0,0,0,6) }, TextBlock.ForegroundProperty, "MutedBrush"));

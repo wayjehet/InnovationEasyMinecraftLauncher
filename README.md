@@ -43,6 +43,7 @@
   - 換載入器種類且已有模組時會先警告；Minecraft 版本改變而載入器版本不在新清單中，會自動改回「自動」。
 - **Java 管理**：自動偵測本機 Java；找不到合適版本時從 Adoptium 下載到 `java\`；也可手動指定 Java 路徑。
 - **共用快取**：不同實例共用 libraries / assets，節省空間與下載時間。
+- **Google Drive 備份**：用自己的 Google 帳號授權，建立、查看、刪除實例備份；還原時建立新實例，不覆蓋原資料。備份包含實例存檔、模組與設定，不含可重新下載的共用檔案。
 - **遊戲日誌**：即時顯示遊戲輸出與啟動錯誤，並自動遮蔽存取權杖。
 
 ### 帳號
@@ -112,7 +113,7 @@
 
 各頁面內容：
 
-- **設置**：帳號管理、CurseForge API 金鑰、主題配色、素材資料夾與素材清單、重設卡片位置、版本資訊、檢查更新／自動更新開關、GitHub 專案頁。
+- **設置**：帳號管理、CurseForge API 金鑰、Google Drive 備份、主題配色、素材資料夾與素材清單、重設卡片位置、版本資訊、檢查更新／自動更新開關、GitHub 專案頁。
 - **下載**：分頁「遊戲」（版本清單＋建立實例）、「內容」（Modrinth／CurseForge 搜尋、選版本與安裝）、「地圖」；頁首有「匯入整合包」按鈕。已安裝的模組／光影／資源包到「實例設置」管理。
 - **P2P**：陶瓦聯機、EasyTier 房間。
 - **更多**：伺服器查找、遊戲日誌、種子地圖、地圖管理、帳號管理。
@@ -178,6 +179,14 @@ CurseForge 的搜尋與整合包安裝需要 API 金鑰（匯入 Modrinth `.mrpa
 
 「設置 → 開啟帳號管理 → 新增正版帳號」，依視窗指示登入。登入後下次啟動會靜默登入；如果每次都要重登，請把「遊戲日誌」附在回報裡。
 
+### Google Drive 備份
+
+在「設置 → Google Drive 備份」連結 Google 帳號並授權，備份會存到你自己的 Google Drive 的「Innovation Easy Minecraft Launcher Backups」資料夾。只要求 `drive.file` 範圍；OAuth 權杖以目前 Windows 使用者的 DPAPI 加密保存。若 OAuth 同意畫面仍在測試模式，Google 帳號需先加入專案的測試使用者清單。
+
+本機建置時，請將 Google Cloud 下載的 OAuth 桌面用戶端 JSON 放在 `%AppData%\InnovationEasyLauncher\google-drive-client.json`；請勿提交到原始碼倉庫。
+
+備份會包含實例檔案（例如世界、模組與設定），排除共用的 assets、libraries 和版本下載快取。還原會建立一個新的實例，不會覆蓋原實例；上限為解壓 50 GB、20 萬個檔案。Java 路徑和原帳號綁定不會隨備份還原，請確認新實例的 Java 與帳號設定。
+
 ### 把自己下載的檔案加進實例
 
 先在主畫面選好實例，打開「模組與內容」視窗，把 `.jar`（模組）或 `.zip`（資源包／光影）拖進去。`.zip` 預設當資源包；目前選的是光影才會當光影。
@@ -203,6 +212,7 @@ CurseForge 的搜尋與整合包安裝需要 API 金鑰（匯入 Modrinth `.mrpa
 | `theme.json` | 主題配色 |
 | `update.json` | 自動更新偏好（是否自動檢查、上次檢查時間、略過的版本） |
 | `curseforge.json` | 你的 CurseForge 金鑰（加密） |
+| `google-drive-token.dat` | Google Drive OAuth 權杖（DPAPI 加密） |
 
 另外：
 - `%LocalAppData%\InnovationEasyLauncher\tmp\`：登入時的暫存檔（用完立即抹除）。
@@ -212,6 +222,7 @@ CurseForge 的搜尋與整合包安裝需要 API 金鑰（匯入 Modrinth `.mrpa
 
 - **登入憑證**：Microsoft 登入快取（含 Microsoft／Xbox／Minecraft 權杖）以 **Windows DPAPI（目前使用者）加密**後存成 `ms\*.dat`，複製到 USB、別台電腦或別的 Windows 使用者都解不開。登入時才暫時解密成暫存檔，用完立刻重新加密並以 0 覆寫後刪除；上次當機殘留的暫存檔會在下次啟動時清掉。舊版留下的明文 `ms\*.json` 會自動遷移並刪除。
 - **用途隔離**：登入快取、CurseForge 金鑰、帳號 refresh token 使用不同的 DPAPI entropy；舊格式可讀並自動升級。解密後的位元組用完即從記憶體抹除。
+- **Google Drive**：只要求 `drive.file` 權限；OAuth 權杖以獨立的 DPAPI entropy 加密保存在本機。備份還原前會檢查 ZIP 路徑與每個檔案的 SHA-256，並限制還原大小及檔案數量。
 - **限制**：DPAPI 擋不住「同一個 Windows 使用者身分下執行的惡意程式」，也擋不住有人在你登入的狀態下直接使用你的電腦。請勿在不信任的電腦上登入，離開前記得鎖定畫面。SSD 的磨損平均機制也無法保證覆寫抹除乾淨。
 - 啟動遊戲時，存取權杖仍會傳給遊戲處理程序（所有啟動器都是這樣），啟動器的遊戲日誌會遮蔽它。
 - 如果懷疑權杖外洩，到 Microsoft 帳戶的安全性頁面登出所有裝置或更改密碼，舊權杖就會失效。

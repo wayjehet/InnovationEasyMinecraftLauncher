@@ -45,6 +45,7 @@ A Minecraft: Java Edition launcher written in **.NET 8 + WPF**, targeting Window
   - Changing the loader type on an instance that already has mods shows a warning first. If the Minecraft version changes and the loader version is no longer in the new list, it resets to "Auto".
 - **Java management**: detects local Java automatically; if no suitable version is found, downloads one from Adoptium into `java\`. You can also point to a Java path manually.
 - **Shared cache**: instances share libraries / assets to save disk space and download time.
+- **Google Drive backups**: authorize with your own Google account to create, list and delete instance backups; restoring creates a new instance and never overwrites the original. Backups include instance saves, mods and settings, but exclude shared files that can be downloaded again.
 - **Game log**: live game output and launch errors, with access tokens automatically masked.
 
 ### Accounts
@@ -114,7 +115,7 @@ The main window has three columns (980×640, resizable), roughly **left 311 : mi
 
 Page contents:
 
-- **Settings**: account management, CurseForge API key, theme colors, assets folder and asset list, reset card positions, version info, check for updates / auto-update toggle, GitHub project page.
+- **Settings**: account management, CurseForge API key, Google Drive backups, theme colors, assets folder and asset list, reset card positions, version info, check for updates / auto-update toggle, GitHub project page.
 - **Download**: tabs "Games" (version list + create instance), "Content" (Modrinth / CurseForge search, version picking and install), "Maps"; an "Import modpack" button sits in the page header. Manage installed mods / shaders / resource packs in "Instance settings".
 - **P2P**: Terracotta, EasyTier rooms.
 - **More**: server lookup, game log, seed map, map management, account management.
@@ -180,6 +181,14 @@ The key is stored only on your computer, encrypted with your Windows account (DP
 
 "Settings → Open account management → Add premium account", then follow the on-screen instructions. After signing in, the next launch signs in silently; if you have to sign in every time, please attach the "Game log" to your report.
 
+### Google Drive backups
+
+Open "Settings → Google Drive Backups", connect your Google account and authorize the app. Backups are saved in the "Innovation Easy Minecraft Launcher Backups" folder in your own Google Drive. The app requests only the `drive.file` scope, and stores its OAuth token encrypted with the current Windows user's DPAPI. If the OAuth consent screen is still in Testing mode, your Google account must be added to the project's test-user list.
+
+For local builds, place the downloaded Google Cloud Desktop OAuth client JSON at `%AppData%\InnovationEasyLauncher\google-drive-client.json`. Do not commit this file to the source repository.
+
+Backups include instance files such as worlds, mods and settings, but exclude shared assets, libraries and downloaded game versions. Restoring creates a new instance without overwriting the original. Restore is limited to 50 GB expanded data and 200,000 files. Java paths and the original account binding are not restored; check the Java and account settings on the new instance.
+
 ### Adding files you downloaded yourself to an instance
 
 Select the instance on the main screen, open the "Mods & Content" view, and drag in a `.jar` (mod) or `.zip` (resource pack / shader). A `.zip` is treated as a resource pack by default; it is treated as a shader only when shaders is the selected category.
@@ -205,6 +214,7 @@ All data is stored in `%AppData%\InnovationEasyLauncher`:
 | `theme.json` | Theme colors |
 | `update.json` | Auto-update preferences (auto-check on/off, last check time, skipped version) |
 | `curseforge.json` | Your CurseForge key (encrypted) |
+| `google-drive-token.dat` | Google Drive OAuth token (DPAPI-encrypted) |
 
 Also:
 - `%LocalAppData%\InnovationEasyLauncher\tmp\`: temporary files during sign-in (wiped right after use).
@@ -214,6 +224,7 @@ Also:
 
 - **Sign-in credentials**: the Microsoft sign-in cache (including Microsoft / Xbox / Minecraft tokens) is encrypted with **Windows DPAPI (current user)** and stored as `ms\*.dat`. Copying it to a USB drive, another PC or another Windows user cannot decrypt it. It is only decrypted into a temporary file during sign-in, then re-encrypted, overwritten with zeros and deleted right after; leftover temp files from a previous crash are cleaned up at the next launch. Plaintext `ms\*.json` files left by older versions are migrated and deleted automatically.
 - **Purpose isolation**: the sign-in cache, the CurseForge key and the account refresh token use different DPAPI entropy; old formats are readable and upgraded automatically. Decrypted bytes are wiped from memory after use.
+- **Google Drive**: requests only the `drive.file` scope; the OAuth token is stored locally with separate DPAPI entropy. Before restoring, the launcher validates ZIP paths and every file's SHA-256, with limits on expanded size and file count.
 - **Limits**: DPAPI cannot stop malware running under the same Windows user, nor someone using your computer while you are signed in. Do not sign in on untrusted computers, and lock the screen when you leave. SSD wear leveling also means zero-overwriting cannot be guaranteed to erase data.
 - When the game is launched, the access token is still passed to the game process (as with every launcher); the launcher's game log masks it.
 - If you suspect a token leak, sign out of all devices or change your password on your Microsoft account security page, and the old tokens become invalid.

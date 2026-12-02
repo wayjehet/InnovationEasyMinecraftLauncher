@@ -10,6 +10,7 @@ public static class Secrets
     public static readonly byte[] LoginCache = Entropy("login-cache");
     public static readonly byte[] ApiKey = Entropy("curseforge-api-key");
     public static readonly byte[] RefreshToken = Entropy("account-refresh-token");
+    public static readonly byte[] GoogleDriveToken = Entropy("google-drive-token");
 
     public static byte[] Protect(byte[] data, byte[] entropy) => ProtectedData.Protect(data, entropy, DataProtectionScope.CurrentUser);
     public static byte[] Unprotect(byte[] data, byte[] entropy) => ProtectedData.Unprotect(data, entropy, DataProtectionScope.CurrentUser);
