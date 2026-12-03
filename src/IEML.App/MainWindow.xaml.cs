@@ -2,6 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Runtime.InteropServices;
 using IEML.Core.Services;
 
 namespace IEML.App;
@@ -11,6 +15,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ContentRendered += OnFirstContentRendered;
         ApplyLayout(LoadLayoutPref());                  // 新版（XMCL 風格）或舊版三欄
         Loc.LanguageChanged += UpdateLayoutBtn;
         var mainVm = new MainViewModel();
@@ -30,11 +35,124 @@ public partial class MainWindow : Window
         mainVm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Status)) ToastForStatus(mainVm.Status); };
     }
 
+    void OnFirstContentRendered(object? sender, EventArgs e)
+    {
+        ContentRendered -= OnFirstContentRendered;
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            MainRoot.Opacity = 1;
+            return;
+        }
+
+        var leftPane = _classic ? ClassicLeftPane : SidebarRail;
+        var paneRight = leftPane.TransformToAncestor(MainRoot).Transform(new Point(leftPane.ActualWidth, 0)).X;
+        var width = MainRoot.ActualWidth;
+        var height = MainRoot.ActualHeight;
+        if (width <= paneRight || height <= 0)
+        {
+            MainRoot.Opacity = 1;
+            return;
+        }
+
+        var startWidth = Math.Clamp(paneRight, 0, width);
+        var clip = new RectangleGeometry(new Rect(0, 0, startWidth, height));
+        MainRoot.Clip = clip;
+        var rise = new TranslateTransform(0, 30);
+        MainRoot.RenderTransform = rise;
+        MainRoot.Opacity = 0;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease };
+        fade.Completed += (_, _) => { MainRoot.BeginAnimation(OpacityProperty, null); MainRoot.Opacity = 1; };
+        MainRoot.BeginAnimation(OpacityProperty, fade);
+        rise.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(30, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease });
+
+        var expand = new RectAnimation(
+            new Rect(0, 0, startWidth, height),
+            new Rect(0, 0, width, height),
+            TimeSpan.FromMilliseconds(440))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(240),
+            EasingFunction = ease
+        };
+        expand.Completed += (_, _) =>
+        {
+            MainRoot.Clip = null;
+            MainRoot.RenderTransform = Transform.Identity;
+        };
+        clip.BeginAnimation(RectangleGeometry.RectProperty, expand);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WindowProc);
+    }
+
+    IntPtr WindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WmGetMinMaxInfo) return IntPtr.Zero;
+
+        var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+
+        var minMax = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        minMax.MaxPosition = new PointI
+        {
+            X = info.Work.Left - info.Monitor.Left,
+            Y = info.Work.Top - info.Monitor.Top
+        };
+        minMax.MaxSize = new PointI
+        {
+            X = info.Work.Right - info.Work.Left,
+            Y = info.Work.Bottom - info.Work.Top
+        };
+        Marshal.StructureToPtr(minMax, lParam, true);
+        handled = true;
+        return IntPtr.Zero;
+    }
+
+    const int WmGetMinMaxInfo = 0x0024;
+    const uint MonitorDefaultToNearest = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PointI { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MinMaxInfo
+    {
+        public PointI Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RectI { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorInfo
+    {
+        public int Size;
+        public RectI Monitor, Work;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll")]
+    static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
     /// 重要的狀態訊息另外用提示條顯示（頁面蓋住左欄時看不到狀態文字）。
     void ToastForStatus(string s)
     {
         if (string.IsNullOrEmpty(s)) return;
-        bool err = s.StartsWith(Loc.T("MainWindow.012")) || s.Contains(Loc.T("MainWindow.013"));
+        bool checkingUpdate = s == Loc.T("MainViewModel.011");
+        bool upToDate = s == Loc.T("MainViewModel.012");
+        bool updateFailed = s.StartsWith(Loc.T("MainViewModel.021"), StringComparison.Ordinal);
+        if (checkingUpdate || upToDate) { ShowToast(s); return; }
+        bool err = updateFailed || s.StartsWith(Loc.T("MainWindow.012")) || s.Contains(Loc.T("MainWindow.013"));
         bool ok = s.StartsWith(Loc.T("Common.075")) || s.StartsWith(Loc.T("MainWindow.014")) || s.StartsWith(Loc.T("MainWindow.015"));
         if (err || ok) ShowToast(s, err);
     }

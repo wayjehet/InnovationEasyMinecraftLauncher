@@ -49,7 +49,7 @@
       </Setter>
     </Style>
   </Window.Resources>
-  <Grid>
+  <Grid x:Name="MainRoot" Opacity="0">
     <!-- 程式繪製的簡潔背景（同網頁橫幅的深綠漸層）；Assets\background.png 存在時會蓋過它 -->
     <local:SkinBorder Slot="background" Fit="Cover" IsHitTestVisible="False">
       <local:SkinBorder.Background>
@@ -93,7 +93,7 @@
         <Grid x:Name="ShellNew">
           <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <Rectangle Grid.Column="0" Width="1" HorizontalAlignment="Right" Margin="0,1" Fill="{DynamicResource LineBrush}"/>
-          <Border Grid.Column="0" Padding="8,12,8,10">
+          <Border x:Name="SidebarRail" Grid.Column="0" Padding="8,12,8,10">
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Border x:Name="HBrandN" Grid.Row="0">
@@ -306,7 +306,7 @@
           </Grid.ColumnDefinitions>
           <Rectangle Grid.Column="0" Width="1" HorizontalAlignment="Right" Margin="0,1" Fill="{DynamicResource LineBrush}"/>
           <Rectangle Grid.Column="1" Width="1" HorizontalAlignment="Right" Margin="0,1" Fill="{DynamicResource LineBrush}"/>
-          <Border Grid.Column="0" Padding="14">
+          <Border x:Name="ClassicLeftPane" Grid.Column="0" Padding="14">
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <Border x:Name="HBrandC" Grid.Row="0"/>

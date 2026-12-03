@@ -13,6 +13,20 @@
   <SolidColorBrush x:Key="AccentBrush" Color="#FF00FFFF"/>
   <SolidColorBrush x:Key="OnAccentBrush" Color="#FF0F0F0F"/>
 
+  <!-- 全域輸入控制項：即使頁面是由程式動態建立，也不要繼承淺色系統底色後露出白字。 -->
+  <Style TargetType="TextBox">
+    <Setter Property="Background" Value="#FF131313"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style TargetType="PasswordBox">
+    <Setter Property="Background" Value="#FF131313"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+
   <DropShadowEffect x:Key="GlowEffect" Color="#00FFFF" BlurRadius="16" ShadowDepth="0" Opacity="0.85"/>
   <DropShadowEffect x:Key="SoftGlowEffect" Color="#00FFFF" BlurRadius="14" ShadowDepth="0" Opacity="0.25"/>
 
