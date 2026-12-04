@@ -37,6 +37,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<InstanceConfig> Instances { get; } = new();
     public ObservableCollection<Account> Accounts { get; } = new();
     public ObservableCollection<CardItem> Cards { get; } = new();
+    public Task InitialLoad { get; }
     [ObservableProperty] InstanceConfig? selectedInstance;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AvatarInitial))] Account? selectedAccount;
     [ObservableProperty] string status = Loc.T("MainViewModel.001");
@@ -53,7 +54,7 @@ public partial class MainViewModel : ObservableObject
         _launcher = new LaunchService(_instances, _accounts);
         _music.Changed += () => Application.Current.Dispatcher.Invoke(() =>
             MusicTitle = _music.Current?.Title ?? Loc.T("MainViewModel.003", _music.Playlist.Count));
-        _ = RefreshAsync();
+        InitialLoad = RefreshAsync();
     }
     // ---------- 快捷啟動卡片：自由拖拉擺放 ----------
     public const double CardWidth = 210, CardHeight = 104;
@@ -242,7 +243,6 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            UpdateService.CleanupOld();
             if (manual) Status = Loc.T("MainViewModel.011");
             var up = await UpdateService.CheckAsync(AppInfo.Version);
             UpdateSettings.MarkChecked();

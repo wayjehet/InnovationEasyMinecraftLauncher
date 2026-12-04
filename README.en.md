@@ -46,6 +46,9 @@ A Minecraft: Java Edition launcher written in **.NET 8 + WPF**, targeting Window
 - **Java management**: detects local Java automatically; if no suitable version is found, downloads one from Adoptium into `java\`. You can also point to a Java path manually.
 - **Shared cache**: instances share libraries / assets to save disk space and download time.
 - **Google Drive backups**: authorize with your own Google account to create, list and delete instance backups; restoring creates a new instance and never overwrites the original. Backups include instance saves, mods and settings, but exclude shared files that can be downloaded again.
+- **Local instance backups**: save important data such as saves, mods, config, resource packs and shaders to a ZIP. Restores create a new instance and exclude large caches and account credentials.
+- **Launcher diagnostics**: locally collect error, install and update logs for review and manual copying; nothing is uploaded automatically.
+- **Getting-started guide**: shown on a fresh empty setup, can be skipped, and can be reopened from Settings.
 - **Game log**: live game output and launch errors, with access tokens automatically masked.
 
 ### Accounts
@@ -115,7 +118,7 @@ The main window has three columns (980×640, resizable), roughly **left 311 : mi
 
 Page contents:
 
-- **Settings**: account management, CurseForge API key, Google Drive backups, theme colors, assets folder and asset list, reset card positions, version info, check for updates / auto-update toggle, GitHub project page.
+- **Settings**: account management, CurseForge API key, Google Drive and local instance backups, launcher diagnostics, getting-started guide, theme colors, assets folder and asset list, reset card positions, version info, check for updates / auto-update toggle, GitHub project page.
 - **Download**: tabs "Games" (version list + create instance), "Content" (Modrinth / CurseForge search, version picking and install), "Maps"; an "Import modpack" button sits in the page header. Manage installed mods / shaders / resource packs in "Instance settings".
 - **P2P**: Terracotta, EasyTier rooms.
 - **More**: server lookup, game log, seed map, map management, account management.

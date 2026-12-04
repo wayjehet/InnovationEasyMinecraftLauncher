@@ -12,6 +12,8 @@ namespace IEML.App;
 
 public partial class MainWindow : Window
 {
+    bool _firstRunGuideChecked;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -20,7 +22,8 @@ public partial class MainWindow : Window
         Loc.LanguageChanged += UpdateLayoutBtn;
         var mainVm = new MainViewModel();
         DataContext = mainVm;
-        Loaded += async (_, _) => { UpdateService.CleanupOld(); try { await mainVm.AutoCheckUpdateAsync(); } catch { } };   // 啟動時背景檢查更新
+        ContentRendered += async (_, _) => await ShowFirstRunGuideAsync(mainVm);
+        Loaded += async (_, _) => { try { await mainVm.AutoCheckUpdateAsync(); } catch { } };   // 啟動時背景檢查更新
         // 素材換皮：監看素材資料夾，圖片一變動畫面立刻更新；標誌有圖就顯示圖，沒有就顯示文字 IEML
         SkinManager.Instance.Start();
         SkinMotion.Attach(this);   // 視窗最小化時暫停動態圖／影片
@@ -38,6 +41,7 @@ public partial class MainWindow : Window
     void OnFirstContentRendered(object? sender, EventArgs e)
     {
         ContentRendered -= OnFirstContentRendered;
+        UpdateService.ConfirmStartup();
         if (!SystemParameters.ClientAreaAnimation)
         {
             MainRoot.Opacity = 1;
@@ -537,6 +541,17 @@ public partial class MainWindow : Window
         var panel = new StackPanel { Margin = new Thickness(4) };
         panel.Children.Add(new GeneralSettingsPanel(Vm));   // 語言、CurseForge 金鑰、檢查更新
         panel.Children.Add(new GoogleDriveBackupPanel(Vm));
+        var guideButton = new Button
+        {
+            Content = Loc.T("Onboarding.006"),
+            Padding = new Thickness(12, 6, 12, 6),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 8, 0, 4)
+        };
+        guideButton.Click += async (_, _) => await ShowGettingStartedGuideAsync(Vm, markSeen: true);
+        panel.Children.Add(guideButton);
+        panel.Children.Add(new LocalInstanceBackupPanel(Vm));
+        panel.Children.Add(new LauncherDiagnosticsPanel());
         panel.Children.Add(new TextBlock { Text = Loc.T("MainWindow.020"), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,12) });
         var editor = new ThemeEditor(_theme, () => ApplyTheme());
         panel.Children.Add(Dyn(new TextBlock { Text = Loc.T("MainWindow.021"), Margin = new Thickness(0,0,0,6) }, TextBlock.ForegroundProperty, "MutedBrush"));
@@ -603,6 +618,49 @@ public partial class MainWindow : Window
         AddStageAction(Loc.T("Common.069"), Loc.T("Common.070"), Vm.OpenRoomCommand);
         StaggerActions();
     }
+
+    async Task ShowFirstRunGuideAsync(MainViewModel mainVm)
+    {
+        if (_firstRunGuideChecked) return;
+        _firstRunGuideChecked = true;
+        try
+        {
+            await mainVm.InitialLoad;
+        }
+        catch (Exception ex)
+        {
+            mainVm.Status = Loc.T("Onboarding.007", ex.Message);
+            return;
+        }
+        if (mainVm.Instances.Count != 0 || mainVm.Accounts.Count != 0 || System.IO.File.Exists(OnboardingPath)) return;
+        await ShowGettingStartedGuideAsync(mainVm, markSeen: true);
+    }
+
+    async Task ShowGettingStartedGuideAsync(MainViewModel mainVm, bool markSeen)
+    {
+        var choice = await Dialogs.ChoiceAsync(
+            Loc.T("Onboarding.001"),
+            Loc.T("Onboarding.002"),
+            Loc.T("Onboarding.003"),
+            Loc.T("Onboarding.004"),
+            Loc.T("Onboarding.005"));
+        if (markSeen)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(AppPaths.Root);
+                System.IO.File.WriteAllText(OnboardingPath, "dismissed");
+            }
+            catch (Exception ex)
+            {
+                mainVm.Status = Loc.T("Onboarding.007", ex.Message);
+            }
+        }
+        if (choice == 0) mainVm.OpenAccountsCommand.Execute(null);
+        else if (choice == 1) mainVm.AddInstanceCommand.Execute(null);
+    }
+
+    static string OnboardingPath => System.IO.Path.Combine(AppPaths.Root, "onboarding-dismissed.txt");
 
     void MoreStage_Click(object sender, RoutedEventArgs e)
     {

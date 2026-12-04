@@ -7,7 +7,7 @@
 2. 驗證 zip 的 SHA-256（GitHub API 的 `digest` 或 Release 裡的 `.sha256` 檔），不符就刪檔並中止。
 3. （建議啟用）驗證 ECDSA P-256 簽章。簽章用的私鑰只放在 GitHub Secrets，公鑰寫在 `UpdateService.PublicKeyBase64`。**這能擋住「GitHub 帳號或 Release 被竄改」的情況**，只有 SHA-256 做不到（雜湊和檔案放在同一個地方）。
 4. 解壓時檢查路徑（防 Zip Slip），並確認有 `InnovationEasyMinecraftLauncher.exe`。
-5. 換檔前把舊 exe 改名為 `.old`，複製失敗會自動還原；結果記在 `%LocalAppData%\InnovationEasyLauncher\update\<版本>\apply-update.log`。
+5. 換檔前把舊 exe 改名為 `.old`。新版必須在 60 秒內完成首次畫面呈現，並持續運行 5 秒才算更新成功；若啟動逾時、提早退出或複製失敗，會還原舊版並重新啟動。結果記在 `%LocalAppData%\InnovationEasyLauncher\update\<版本>\apply-update.log`。
 
 ## 啟用簽章（一次性）
 在自己的電腦用 PowerShell 7 執行：

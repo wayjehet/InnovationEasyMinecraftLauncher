@@ -29,6 +29,8 @@ public static class UpdateService
     }
 
     static string WorkDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InnovationEasyLauncher", "update");
+    static string PendingStartupPath => Path.Combine(WorkDir, "pending-startup.txt");
+    static string StartupReadyPath => Path.Combine(WorkDir, "startup-ready.txt");
 
     /// 只取開頭的數字版本（1.2.1），後面的字母／後綴一律忽略：v1.2.1EF、1.2.1-beta、1.2.1+abc 都讀成 1.2.1。
     public static bool TryParseVersion(string s, out Version v)
@@ -170,40 +172,103 @@ public static class UpdateService
         File.WriteAllText(script, ApplyScript, new UTF8Encoding(true));
         var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script,
-                                  "-ParentPid", Environment.ProcessId.ToString(), "-Src", newFilesDir, "-Dst", dst, "-Exe", exe })
+                                  "-ParentPid", Environment.ProcessId.ToString(), "-Src", newFilesDir, "-Dst", dst, "-Exe", exe, "-WorkDir", WorkDir })
             psi.ArgumentList.Add(a);        // 全部用 ArgumentList，路徑不進腳本文字
-        Process.Start(psi);
+        if (Process.Start(psi) is null) throw new InvalidOperationException("Failed to start the update helper.");
     }
 
-    /// 上一次更新留下的 .old 備份檔；啟動時順手清掉。
-    public static void CleanupOld()
+    /// 標記更新後的新版本已完成首次畫面呈現；一般啟動則清除上次成功更新留下的備份。
+    public static void ConfirmStartup()
     {
-        try
+        var exe = Environment.ProcessPath;
+        if (!File.Exists(PendingStartupPath))
         {
-            var exe = Environment.ProcessPath; if (exe is null) return;
-            var old = exe + ".old"; if (File.Exists(old)) File.Delete(old);
+            if (exe is not null && File.Exists(exe + ".old")) File.Delete(exe + ".old");
+            return;
         }
-        catch { }
+
+        var token = File.ReadAllText(PendingStartupPath).Trim();
+        if (token.Length == 0) throw new InvalidDataException("The update startup marker is empty.");
+        File.WriteAllText(StartupReadyPath, token, new UTF8Encoding(false));
     }
 
-    const string ApplyScript = @"param([int]$ParentPid, [string]$Src, [string]$Dst, [string]$Exe)
+    const string ApplyScript = @"param([int]$ParentPid, [string]$Src, [string]$Dst, [string]$Exe, [string]$WorkDir)
 $ErrorActionPreference = 'Stop'
 $log = Join-Path (Split-Path -Parent $Src) 'apply-update.log'
+$work = $WorkDir
+$pending = Join-Path $work 'pending-startup.txt'
+$ready = Join-Path $work 'startup-ready.txt'
+$backup = $Exe + '.old'
+$backupCreated = $false
+$candidate = $null
 try {
     for ($i = 0; $i -lt 60; $i++) {
         if (-not (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue)) { break }
         Start-Sleep -Milliseconds 500
     }
-    $bak = $Exe + '.old'
-    if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force }
-    Move-Item -LiteralPath $Exe -Destination $bak -Force
-    try { Copy-Item -Path (Join-Path $Src '*') -Destination $Dst -Recurse -Force }
-    catch { Move-Item -LiteralPath $bak -Destination $Exe -Force; throw }
-    Add-Content -LiteralPath $log ('OK ' + (Get-Date))
+    if (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) {
+        throw 'The launcher did not close in time; update was not applied.'
+    }
+
+    if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force }
+    Move-Item -LiteralPath $Exe -Destination $backup -Force
+    $backupCreated = $true
+    Copy-Item -Path (Join-Path $Src '*') -Destination $Dst -Recurse -Force
+
+    if (Test-Path -LiteralPath $pending) { Remove-Item -LiteralPath $pending -Force }
+    if (Test-Path -LiteralPath $ready) { Remove-Item -LiteralPath $ready -Force }
+    $token = [guid]::NewGuid().ToString('N')
+    [IO.File]::WriteAllText($pending, $token)
+    $candidate = Start-Process -FilePath $Exe -PassThru
+
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    $readySince = $null
+    $confirmed = $false
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $candidate.Refresh()
+        if ($candidate.HasExited) {
+            throw ('Updated launcher exited before its first window was ready (exit code ' + $candidate.ExitCode + ').')
+        }
+        if ((Test-Path -LiteralPath $ready) -and ([IO.File]::ReadAllText($ready).Trim() -eq $token)) {
+            if ($null -eq $readySince) { $readySince = [DateTime]::UtcNow }
+            elseif (([DateTime]::UtcNow - $readySince).TotalSeconds -ge 5) { $confirmed = $true; break }
+        } else {
+            $readySince = $null
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $confirmed) { throw 'Timed out waiting for the updated launcher to finish starting.' }
+
+    Remove-Item -LiteralPath $pending -Force
+    Remove-Item -LiteralPath $ready -Force
+    Add-Content -LiteralPath $log ('OK: startup confirmed ' + (Get-Date))
+    try {
+        Remove-Item -LiteralPath $backup -Force
+    } catch {
+        Add-Content -LiteralPath $log ('Backup cleanup deferred: ' + $_.Exception.Message + ' (' + (Get-Date) + ')')
+    }
 } catch {
-    Add-Content -LiteralPath $log ('FAILED ' + $_.Exception.Message)
+    $failure = $_.Exception.Message
+    Add-Content -LiteralPath $log ('FAILED: ' + $failure + ' (' + (Get-Date) + ')')
+    if ($null -ne $candidate) {
+        $candidate.Refresh()
+        if (-not $candidate.HasExited) {
+            Stop-Process -Id $candidate.Id -Force -ErrorAction SilentlyContinue
+            $candidate.WaitForExit(10000)
+        }
+    }
+    if ($backupCreated -and (Test-Path -LiteralPath $backup)) {
+        try {
+            if (Test-Path -LiteralPath $pending) { Remove-Item -LiteralPath $pending -Force }
+            if (Test-Path -LiteralPath $ready) { Remove-Item -LiteralPath $ready -Force }
+            Move-Item -LiteralPath $backup -Destination $Exe -Force
+            Add-Content -LiteralPath $log ('Rolled back to the previous launcher ' + (Get-Date))
+            Start-Process -FilePath $Exe
+        } catch {
+            Add-Content -LiteralPath $log ('ROLLBACK FAILED: ' + $_.Exception.Message + ' (' + (Get-Date) + ')')
+        }
+    }
 }
-Start-Process -FilePath $Exe
 ";
 }
 
