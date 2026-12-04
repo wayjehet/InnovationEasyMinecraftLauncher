@@ -13,9 +13,14 @@ namespace IEML.App;
 public partial class MainWindow : Window
 {
     bool _firstRunGuideChecked;
+    enum GuideAction { Closed, Back, Next, Skip, ManageAccounts, CreateInstance, Finish }
+    readonly record struct GuideStep(string TitleKey, string BodyKey, FrameworkElement Target);
+    Action? _closeTour;
+    Action? _refreshTour;
 
     public MainWindow()
     {
+        Motion.Prewarm();
         InitializeComponent();
         ContentRendered += OnFirstContentRendered;
         ApplyLayout(LoadLayoutPref());                  // 新版（XMCL 風格）或舊版三欄
@@ -34,7 +39,13 @@ public partial class MainWindow : Window
         Plugins = new PluginManager(mainVm);
         Loaded += (_, _) => { Plugins.LoadAll(); Plugins.Emit("launcher.ready", null); };
         Loaded += (_, _) => Motion.Float(EmptyHint);
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && _modalClose is not null) { _modalClose(false); e.Handled = true; } };
+        SizeChanged += (_, _) => _refreshTour?.Invoke();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            if (_closeTour is not null) { _closeTour(); e.Handled = true; }
+            else if (_modalClose is not null) { _modalClose(false); e.Handled = true; }
+        };
         mainVm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Status)) ToastForStatus(mainVm.Status); };
     }
 
@@ -65,21 +76,17 @@ public partial class MainWindow : Window
         MainRoot.RenderTransform = rise;
         MainRoot.Opacity = 0;
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease };
+        var fade = Motion.GetAnimation(0, 1, 220, Motion.Ease.CubicOut);
         fade.Completed += (_, _) => { MainRoot.BeginAnimation(OpacityProperty, null); MainRoot.Opacity = 1; };
         MainRoot.BeginAnimation(OpacityProperty, fade);
         rise.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(30, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease });
+            Motion.GetAnimation(30, 0, 280, Motion.Ease.CubicOut));
 
-        var expand = new RectAnimation(
+        var expand = Motion.GetRectAnimation(
             new Rect(0, 0, startWidth, height),
             new Rect(0, 0, width, height),
-            TimeSpan.FromMilliseconds(440))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(240),
-            EasingFunction = ease
-        };
+            440,
+            delayMs: 240);
         expand.Completed += (_, _) =>
         {
             MainRoot.Clip = null;
@@ -270,6 +277,7 @@ public partial class MainWindow : Window
         Grid.SetColumnSpan(StageOverlay, classic ? 2 : 1);
         Grid.SetColumnSpan(ModalLayer, classic ? 3 : 2);
         Grid.SetColumnSpan(ToastHost, classic ? 3 : 2);
+        Grid.SetColumnSpan(TourLayer, classic ? 3 : 2);
 
         UpdateLayoutBtn();
         if (save) { try { System.IO.File.WriteAllText(LayoutPrefPath, classic ? "classic" : "xmcl"); } catch { } }
@@ -638,12 +646,30 @@ public partial class MainWindow : Window
 
     async Task ShowGettingStartedGuideAsync(MainViewModel mainVm, bool markSeen)
     {
-        var choice = await Dialogs.ChoiceAsync(
-            Loc.T("Onboarding.001"),
-            Loc.T("Onboarding.002"),
-            Loc.T("Onboarding.003"),
-            Loc.T("Onboarding.004"),
-            Loc.T("Onboarding.005"));
+        if (StageOverlay.Visibility == Visibility.Visible)
+        {
+            Home_Click(this, new RoutedEventArgs());
+            if (SystemParameters.ClientAreaAnimation) await Task.Delay(Motion.PageOutMs + 60);
+        }
+
+        var steps = new[]
+        {
+            new GuideStep("Onboarding.011", "Onboarding.012", GAvatar),
+            new GuideStep("Onboarding.013", "Onboarding.014", GInstBtns),
+            new GuideStep("Onboarding.025", "Onboarding.026", mainVm.Cards.Count == 0 ? AddFirstCardButton : AddCardButton),
+            new GuideStep("Onboarding.015", "Onboarding.016", GLaunch),
+            new GuideStep("Onboarding.017", "Onboarding.018", GNav)
+        };
+        var step = 0;
+        var action = GuideAction.Closed;
+        while (step < steps.Length)
+        {
+            action = await ShowGuideStepAsync(steps[step], step, steps.Length);
+            if (action == GuideAction.Back) step--;
+            else if (action == GuideAction.Next) step++;
+            else break;
+        }
+
         if (markSeen)
         {
             try
@@ -656,8 +682,179 @@ public partial class MainWindow : Window
                 mainVm.Status = Loc.T("Onboarding.007", ex.Message);
             }
         }
-        if (choice == 0) mainVm.OpenAccountsCommand.Execute(null);
-        else if (choice == 1) mainVm.AddInstanceCommand.Execute(null);
+        if (action == GuideAction.ManageAccounts) mainVm.OpenAccountsCommand.Execute(null);
+        else if (action == GuideAction.CreateInstance) mainVm.AddInstanceCommand.Execute(null);
+    }
+
+    Task<GuideAction> ShowGuideStepAsync(GuideStep step, int index, int total)
+    {
+        var completion = new TaskCompletionSource<GuideAction>();
+        TourLayer.Children.Clear();
+        TourLayer.Visibility = Visibility.Visible;
+        TourLayer.UpdateLayout();
+
+        void Complete(GuideAction action)
+        {
+            _closeTour = null;
+            _refreshTour = null;
+            TourLayer.Visibility = Visibility.Collapsed;
+            TourLayer.Children.Clear();
+            completion.TrySetResult(action);
+        }
+
+        void Render()
+        {
+            var bounds = new Rect(0, 0, TourLayer.ActualWidth, TourLayer.ActualHeight);
+            var focus = step.Target.TransformToVisual(TourLayer).TransformBounds(
+                new Rect(0, 0, step.Target.ActualWidth, step.Target.ActualHeight));
+            focus.Inflate(8, 8);
+            focus.Intersect(bounds);
+
+            var canvas = new Canvas();
+            TourLayer.Children.Clear();
+            TourLayer.Children.Add(canvas);
+
+            var mask = new CombinedGeometry(
+                GeometryCombineMode.Exclude,
+                new RectangleGeometry(bounds),
+                new RectangleGeometry(focus, 10, 10));
+            var dimmer = new System.Windows.Shapes.Path
+            {
+                Data = mask,
+                Fill = new SolidColorBrush(Color.FromArgb(0xA6, 0, 0, 0)),
+                Width = bounds.Width,
+                Height = bounds.Height,
+                Stretch = Stretch.Fill
+            };
+            canvas.Children.Add(dimmer);
+
+            var frame = new Border
+            {
+                Width = focus.Width,
+                Height = focus.Height,
+                Background = Brushes.Transparent,
+                BorderBrush = (System.Windows.Media.Brush)FindResource("AccentBrush"),
+                BorderThickness = new Thickness(2),
+                CornerRadius = new CornerRadius(10),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 0, Opacity = 0.6 }
+            };
+            Canvas.SetLeft(frame, focus.Left);
+            Canvas.SetTop(frame, focus.Top);
+            Panel.SetZIndex(frame, 1);
+            canvas.Children.Add(frame);
+
+            var panel = new StackPanel();
+            panel.Children.Add(new TextBlock
+            {
+                Text = Loc.T("Onboarding.008", index + 1, total),
+                Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush"),
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            panel.Children.Add(new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = total,
+                Value = index + 1,
+                Height = 4,
+                Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush"),
+                Margin = new Thickness(0, 0, 0, 18)
+            });
+            panel.Children.Add(new TextBlock
+            {
+                Text = Loc.T(step.TitleKey),
+                FontSize = 19,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+            panel.Children.Add(new TextBlock
+            {
+                Text = Loc.T(step.BodyKey),
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 14,
+                LineHeight = 23,
+                Foreground = (System.Windows.Media.Brush)FindResource("TextBrush")
+            });
+
+            var buttons = new List<Button>();
+            void AddButton(string key, GuideAction result, bool primary = false)
+            {
+                var button = new Button
+                {
+                    Content = Loc.T(key),
+                    MinWidth = 84,
+                    Height = 34,
+                    Padding = new Thickness(14, 0, 14, 0),
+                    Margin = new Thickness(8, 0, 0, 0)
+                };
+                if (!primary) button.Style = (Style)FindResource("GhostButton");
+                button.Click += (_, _) => Complete(result);
+                buttons.Add(button);
+            }
+
+            if (index < total - 1)
+            {
+                AddButton("Onboarding.023", GuideAction.Next, primary: true);
+                AddButton("Onboarding.021", GuideAction.Skip);
+            }
+            else
+            {
+                AddButton("Onboarding.024", GuideAction.Finish, primary: true);
+                AddButton("Onboarding.020", GuideAction.CreateInstance);
+                AddButton("Onboarding.019", GuideAction.ManageAccounts);
+            }
+
+            var actions = new DockPanel { Margin = new Thickness(0, 22, 0, 0) };
+            if (index > 0)
+            {
+                var back = new Button
+                {
+                    Content = Loc.T("Onboarding.022"),
+                    MinWidth = 84,
+                    Height = 34,
+                    Padding = new Thickness(14, 0, 14, 0)
+                };
+                back.Style = (Style)FindResource("GhostButton");
+                back.Click += (_, _) => Complete(GuideAction.Back);
+                DockPanel.SetDock(back, Dock.Left);
+                actions.Children.Add(back);
+            }
+            var buttonRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            foreach (var button in buttons.AsEnumerable().Reverse()) buttonRow.Children.Add(button);
+            actions.Children.Add(buttonRow);
+            panel.Children.Add(actions);
+
+            var calloutWidth = Math.Min(420, bounds.Width - 32);
+            var callout = new Border
+            {
+                Width = calloutWidth,
+                Padding = new Thickness(16),
+                CornerRadius = new CornerRadius(10),
+                Background = (System.Windows.Media.Brush)FindResource("PanelBg"),
+                BorderBrush = (System.Windows.Media.Brush)FindResource("AccentBrush"),
+                BorderThickness = new Thickness(1),
+                Child = panel
+            };
+            callout.Measure(new Size(calloutWidth, bounds.Height - 32));
+            var left = focus.Right + 18;
+            if (left + calloutWidth > bounds.Width - 16) left = focus.Left - calloutWidth - 18;
+            if (left < 16) left = Math.Clamp((bounds.Width - calloutWidth) / 2, 16, bounds.Width - calloutWidth - 16);
+            var top = Math.Clamp(focus.Top, 16, Math.Max(16, bounds.Height - callout.DesiredSize.Height - 16));
+            Canvas.SetLeft(callout, left);
+            Canvas.SetTop(callout, top);
+            Panel.SetZIndex(callout, 2);
+            canvas.Children.Add(callout);
+            TourLayer.Focus();
+        }
+
+        _closeTour = () => Complete(GuideAction.Closed);
+        _refreshTour = Render;
+        Render();
+        return completion.Task;
     }
 
     static string OnboardingPath => System.IO.Path.Combine(AppPaths.Root, "onboarding-dismissed.txt");

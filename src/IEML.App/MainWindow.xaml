@@ -265,13 +265,13 @@
             </StackPanel.Style>
             <TextBlock Text="{l:T MainWindow.006}" TextAlignment="Center" TextWrapping="Wrap"
                        Foreground="{DynamicResource MutedBrush}"/>
-            <Button Content="{l:T MainWindow.007}" Style="{StaticResource GhostButton}" Command="{Binding AddCardCommand}"
+            <Button x:Name="AddFirstCardButton" Content="{l:T MainWindow.007}" Style="{StaticResource GhostButton}" Command="{Binding AddCardCommand}"
                     Width="140" Height="36" Margin="0,14,0,0" HorizontalAlignment="Center"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
             <Button Content="{l:T MainWindow.042}" Style="{StaticResource GhostButton}" Command="{Binding ArrangeCardsCommand}"
                     ToolTip="{l:T MainWindow.043}" Margin="0,0,8,0"/>
-            <Button Content="{l:T MainWindow.007}" Style="{StaticResource GhostButton}" Command="{Binding AddCardCommand}"
+            <Button x:Name="AddCardButton" Content="{l:T MainWindow.007}" Style="{StaticResource GhostButton}" Command="{Binding AddCardCommand}"
                     ToolTip="{l:T MainWindow.008}"/>
           </StackPanel>
 
@@ -392,6 +392,7 @@
           </Border>
         </Grid>
       </Border>
+          <Grid x:Name="TourLayer" Grid.ColumnSpan="2" Panel.ZIndex="250" Visibility="Collapsed" Focusable="True"/>
         </Grid>
       </Grid>
     </Grid>
