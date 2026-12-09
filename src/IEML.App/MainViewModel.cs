@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -46,6 +47,20 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] string musicTitle = Loc.T("MainViewModel.002");
     [ObservableProperty] double musicVolume = 0.7;
     [ObservableProperty] string? avatarUrl;
+
+    static readonly string LastInstanceFile = Path.Combine(AppPaths.Root, "last-instance.txt");
+    bool _firstRefresh = true;
+
+    static Guid? LoadLastInstanceId()
+    {
+        try { if (File.Exists(LastInstanceFile) && Guid.TryParse(File.ReadAllText(LastInstanceFile).Trim(), out var g)) return g; } catch { }
+        return null;
+    }
+
+    static void SaveLastInstanceId(Guid id)
+    {
+        try { File.WriteAllText(LastInstanceFile, id.ToString()); } catch { }
+    }
 
     public string AvatarInitial => string.IsNullOrEmpty(SelectedAccount?.Name) ? "?" : SelectedAccount!.Name[..1].ToUpperInvariant();
 
@@ -152,7 +167,11 @@ public partial class MainViewModel : ObservableObject
                 });
             }
         }
-        SelectedInstance = Instances.FirstOrDefault(i => i.Id == keep) ?? Instances.FirstOrDefault();
+        Guid? restore = _firstRefresh ? LoadLastInstanceId() : null;
+        _firstRefresh = false;
+        SelectedInstance = Instances.FirstOrDefault(i => i.Id == keep)
+            ?? Instances.FirstOrDefault(i => restore is { } r && i.Id == r)
+            ?? Instances.FirstOrDefault();
         ClampCards();
     }
 
@@ -161,6 +180,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedInstanceChanged(InstanceConfig? value)
     {
+        if (value is not null) SaveLastInstanceId(value.Id);
         if (value is null) { SelectedAccount = null; return; }
         var wanted = _currentAccountId is { } cur ? Accounts.FirstOrDefault(a => a.Id == cur) : null;
         // 還沒選過帳號（剛開啟）才退回該實例原本綁的帳號，再不行用第一個
